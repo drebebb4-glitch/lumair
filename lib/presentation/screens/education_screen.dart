@@ -375,7 +375,7 @@ class _HeroCard extends StatelessWidget {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              _netImage(_fotoUrl),
+              Image.asset(_fotoAsset, fit: BoxFit.cover),
               const DecoratedBox(
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
@@ -1148,11 +1148,10 @@ const _judul = 'WHO Perketat Batas Aman PM2.5 untuk Lindungi Kesehatan';
 const _penulis = 'Dicky Taruna';
 const _tanggal = '5 Desember 2026';
 
-const _fotoUrl =
-    'https://commons.wikimedia.org/wiki/Special:FilePath/Jakarta_Skyline_West.JPG?width=800';
+const _fotoAsset = 'assets/images/polusi.jpg';
+
 const _caption =
-    'Jakarta Barat dilihat dari Monas pada hari berkabut asap (foto arsip). '
-    'Foto: jpatokal / Wikimedia Commons, CC BY-SA 3.0.';
+    'Langit di kawasan perkotaan tampak berkabut. Foto: [Dicky Taruna].';
 
 const _lead =
     'Organisasi Kesehatan Dunia (WHO) pada 22 September 2021 menerbitkan '
@@ -1251,7 +1250,9 @@ class _ArtikelBeritaPage extends StatelessWidget {
   List<Widget> _foto() => [
         ClipRRect(
           borderRadius: BorderRadius.circular(18),
-          child: AspectRatio(aspectRatio: 16 / 9, child: _netImage(_fotoUrl)),
+          child: AspectRatio(
+        aspectRatio: 16 / 9,
+        child: Image.asset(_fotoAsset, fit: BoxFit.cover)),
         ),
         Padding(
           padding: const EdgeInsets.only(top: 12),

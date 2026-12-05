@@ -38,6 +38,7 @@ flutter:
     - assets/dummy/
     - assets/logo.png
     - assets/logo-mark.png
+    - assets/polusi.jpg
   fonts:
     - family: Plus Jakarta Sans
       fonts:
