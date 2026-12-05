@@ -5,10 +5,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:lumair/core/app_theme.dart';
 import 'package:lumair/data/api/openmeteo_api.dart';
 import 'package:lumair/data/services/location_service.dart';
+import 'package:lumair/domain/models/air_quality.dart';
 import 'package:lumair/domain/providers.dart';
 import 'package:lumair/presentation/screens/compare_screen.dart';
 
@@ -75,6 +77,7 @@ Future<void> _pumpScreen(
   WidgetTester tester, {
   Size size = const Size(360, 800),
 }) async {
+  SharedPreferences.setMockInitialValues(const {});
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1.0;
   addTearDown(() {
@@ -165,6 +168,23 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('Landscape memakai dua kolom tanpa overflow', (tester) async {
+    await _pumpScreen(tester, size: const Size(900, 600));
+
+    await tester.scrollUntilVisible(
+      find.text('HASIL PERBANDINGAN'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+      maxScrolls: 10,
+    );
+    await tester.pump(const Duration(milliseconds: 120));
+
+    final leftX = tester.getTopLeft(find.text('HASIL PERBANDINGAN')).dx;
+    final rightX = tester.getTopLeft(find.text('Tren AQI 24 Jam ke Depan')).dx;
+    expect(rightX, greaterThan(leftX));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('Pemilih kota menonaktifkan kota lawan', (tester) async {
     await _pumpScreen(tester);
 
@@ -182,4 +202,138 @@ void main() {
     }
     expect(find.text('Pilih Kota A'), findsNothing);
   });
+
+  testWidgets('Pasangan bisa disimpan lalu dihapus dengan Undo',
+      (tester) async {
+    await _pumpScreen(tester);
+
+    await tester.tap(find.byTooltip('Simpan pasangan ini'));
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.text('Pasangan Bandung vs Jakarta disimpan.'), findsOneWidget);
+    expect(find.text('PASANGAN TERSIMPAN'), findsOneWidget);
+    expect(find.text('Bandung vs Jakarta'), findsOneWidget);
+
+    await tester.ensureVisible(find.byTooltip('Hapus pasangan tersimpan'));
+    await tester.pump(const Duration(milliseconds: 120));
+    await tester.tap(
+      find.byTooltip('Hapus pasangan tersimpan'),
+      warnIfMissed: false,
+    );
+    for (var i = 0; i < 4; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+
+    expect(find.text('Bandung vs Jakarta'), findsNothing);
+    expect(find.text('Pasangan Bandung vs Jakarta dihapus.'), findsOneWidget);
+    expect(find.text('Urungkan'), findsOneWidget);
+
+    await tester.tap(find.text('Urungkan'));
+    for (var i = 0; i < 4; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+
+    expect(find.text('Bandung vs Jakarta'), findsOneWidget);
+    expect(
+        find.text('Pasangan Bandung vs Jakarta dikembalikan.'), findsOneWidget);
+  });
+
+  test('CompareVerdict menghitung pemenang, persentase, dan status setara', () {
+    const bandung = CompareCityRef(
+      name: 'Bandung',
+      lat: -6.9175,
+      lon: 107.6191,
+    );
+    const jakarta = CompareCityRef(
+      name: 'Jakarta',
+      lat: -6.2088,
+      lon: 106.8456,
+    );
+
+    final verdict = CompareVerdict.from(
+      _reading(aqi: 60, name: 'Bandung'),
+      _reading(aqi: 94, name: 'Jakarta'),
+      bandung,
+      jakarta,
+    );
+
+    expect(verdict.tied, isFalse);
+    expect(verdict.winner.name, 'Bandung');
+    expect(verdict.loser.name, 'Jakarta');
+    expect(verdict.diff, 34);
+    expect(verdict.percent, 36);
+    expect(verdict.title, 'Bandung Lebih Bersih');
+    expect(verdict.diffText, '36% lebih bersih dari Jakarta');
+
+    final tied = CompareVerdict.from(
+      _reading(aqi: 50, name: 'Bandung'),
+      _reading(aqi: 52, name: 'Jakarta'),
+      bandung,
+      jakarta,
+    );
+    expect(tied.tied, isTrue);
+    expect(tied.diff, 2);
+    expect(tied.title, 'Kualitas Udara Setara');
+  });
+
+  test('Saran menyebut kedua kota saat sama-sama tidak sehat', () {
+    const bandung = CompareCityRef(
+      name: 'Bandung',
+      lat: -6.9175,
+      lon: 107.6191,
+    );
+    const jakarta = CompareCityRef(
+      name: 'Jakarta',
+      lat: -6.2088,
+      lon: 106.8456,
+    );
+
+    final verdict = CompareVerdict.from(
+      _reading(aqi: 180, name: 'Bandung'),
+      _reading(aqi: 210, name: 'Jakarta'),
+      bandung,
+      jakarta,
+    );
+    expect(verdict.advice, contains('Kedua kota'));
+  });
+
+  test('Pencegahan kota duplikat memakai nama dan koordinat', () {
+    const bandung = CompareCityRef(
+      name: 'Bandung',
+      lat: -6.9175,
+      lon: 107.6191,
+    );
+    const bandungCase = CompareCityRef(
+      name: '  bandung ',
+      lat: -6.9175,
+      lon: 107.6191,
+    );
+    const jakarta = CompareCityRef(
+      name: 'Jakarta',
+      lat: -6.2088,
+      lon: 106.8456,
+    );
+
+    expect(sameCompareCity(bandung, bandungCase), isTrue);
+    expect(sameCompareCity(bandung, jakarta), isFalse);
+    expect(sameComparePair(bandung, jakarta, jakarta, bandung), isTrue);
+    expect(sameComparePair(bandung, jakarta, bandung, bandung), isFalse);
+  });
+}
+
+AirQualityReading _reading({required int aqi, required String name}) {
+  return AirQualityReading(
+    lat: 0,
+    lon: 0,
+    placeName: name,
+    time: DateTime(2026, 12, 5, 19),
+    usAqi: aqi,
+    pm25: 20,
+    pm10: 30,
+    o3: 20,
+    no2: 10,
+    so2: 5,
+    co: 300,
+    dominant: 'pm2_5',
+  );
 }

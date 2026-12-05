@@ -1,9 +1,11 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/aqi_helper.dart';
 import '../../core/app_theme.dart';
@@ -31,15 +33,21 @@ class CompareScreen extends ConsumerStatefulWidget {
 class _CompareScreenState extends ConsumerState<CompareScreen> {
   late final OpenMeteoApi _api = widget.api ?? OpenMeteoApi();
 
-  _CompareCity? _cityA;
-  _CompareCity? _cityB;
-  _CompareCity? _myLocation;
+  CompareCityRef? _cityA;
+  CompareCityRef? _cityB;
+  CompareCityRef? _myLocation;
+  CompareCityRef? _defaultA;
+  CompareCityRef? _defaultB;
 
   AirQualityReading? _readingA;
   AirQualityReading? _readingB;
 
   List<ForecastPoint>? _hourlyA;
   List<ForecastPoint>? _hourlyB;
+
+  List<_SavedPair> _savedPairs = const [];
+
+  static const _savedPairsKey = 'lumair_compare_pairs_v1';
 
   bool _initializing = true;
   bool _loading = false;
@@ -52,24 +60,25 @@ class _CompareScreenState extends ConsumerState<CompareScreen> {
   @override
   void initState() {
     super.initState();
+    unawaited(_loadSavedPairs());
     _bootstrap();
   }
 
   Future<void> _bootstrap() async {
-    _CompareCity a;
-    _CompareCity b;
-    _CompareCity? myLocation;
+    CompareCityRef a;
+    CompareCityRef b;
+    CompareCityRef? myLocation;
 
     try {
       final loc = await ref.read(locationProvider.future);
       if (!mounted) return;
-      a = _CompareCity.fromLocation(loc);
+      a = CompareCityRef.fromLocation(loc);
       b = _defaultOpponent(a);
       myLocation = a;
     } catch (_) {
       // Lokasi tidak boleh memblokir fitur; pakai pasangan contoh yang jelas.
-      a = _CompareCity.fromCity(idCities.first);
-      b = _CompareCity.fromCity(idCities[2]);
+      a = CompareCityRef.fromCity(idCities.first);
+      b = CompareCityRef.fromCity(idCities[2]);
     }
 
     if (!mounted) return;
@@ -79,13 +88,15 @@ class _CompareScreenState extends ConsumerState<CompareScreen> {
       _myLocation = myLocation;
       _cityA = a;
       _cityB = b;
+      _defaultA = a;
+      _defaultB = b;
       _initializing = false;
       _error = null;
     });
     await _load();
   }
 
-  _CompareCity _defaultOpponent(_CompareCity from) {
+  CompareCityRef _defaultOpponent(CompareCityRef from) {
     final jakarta = _cityByName('Jakarta');
     final bandung = _cityByName('Bandung');
     return _isJakarta(from) ? bandung : jakarta;
@@ -153,8 +164,8 @@ class _CompareScreenState extends ConsumerState<CompareScreen> {
     });
   }
 
-  void _selectPair(_CompareCity a, _CompareCity b) {
-    if (_sameCity(a, b)) {
+  void _selectPair(CompareCityRef a, CompareCityRef b) {
+    if (sameCompareCity(a, b)) {
       _notify('Kota A dan Kota B tidak boleh sama.');
       return;
     }
@@ -170,11 +181,11 @@ class _CompareScreenState extends ConsumerState<CompareScreen> {
     _load();
   }
 
-  void _selectCity(bool isA, _CompareCity city) {
+  void _selectCity(bool isA, CompareCityRef city) {
     final opponent = isA ? _cityB : _cityA;
     final current = isA ? _cityA : _cityB;
-    if (opponent != null && _sameCity(city, opponent)) return;
-    if (current != null && _sameCity(city, current)) return;
+    if (opponent != null && sameCompareCity(city, opponent)) return;
+    if (current != null && sameCompareCity(city, current)) return;
 
     setState(() {
       if (isA) {
@@ -192,11 +203,12 @@ class _CompareScreenState extends ConsumerState<CompareScreen> {
   }
 
   void _swap() {
-    if (_cityA == null || _cityB == null) return;
+    final first = _cityA;
+    final second = _cityB;
+    if (first == null || second == null) return;
     setState(() {
-      final city = _cityA;
-      _cityA = _cityB;
-      _cityB = city;
+      _cityA = second;
+      _cityB = first;
       final reading = _readingA;
       _readingA = _readingB;
       _readingB = reading;
@@ -207,6 +219,136 @@ class _CompareScreenState extends ConsumerState<CompareScreen> {
     // Tetap ambil data terbaru; bacaan lama sudah ditukar agar tidak
     // menampilkan angka kota yang salah selama proses refresh.
     _load();
+    _notify('Posisi ${first.name} dan ${second.name} ditukar.');
+  }
+
+  bool get _currentPairSaved {
+    final a = _cityA;
+    final b = _cityB;
+    if (a == null || b == null) return false;
+    return _savedPairs.any(
+      (pair) => sameComparePair(a, b, pair.a, pair.b),
+    );
+  }
+
+  bool get _isDefaultPair {
+    final a = _cityA;
+    final b = _cityB;
+    final defaultA = _defaultA;
+    final defaultB = _defaultB;
+    if (a == null || b == null || defaultA == null || defaultB == null) {
+      return true;
+    }
+    return sameCompareCity(a, defaultA) && sameCompareCity(b, defaultB);
+  }
+
+  Future<void> _loadSavedPairs() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_savedPairsKey);
+      if (raw == null || raw.isEmpty) return;
+      final decoded = jsonDecode(raw);
+      if (decoded is! List) return;
+
+      final pairs = <_SavedPair>[];
+      for (final item in decoded) {
+        final pair = _SavedPair.tryParse(item);
+        if (pair == null) continue;
+        final duplicate = pairs.any(
+          (other) => sameComparePair(pair.a, pair.b, other.a, other.b),
+        );
+        if (duplicate) continue;
+        pairs.add(pair);
+        if (pairs.length >= 6) break;
+      }
+      if (!mounted) return;
+      setState(() => _savedPairs = pairs);
+    } catch (_) {
+      // Penyimpanan lokal tidak boleh memblokir fitur perbandingan.
+    }
+  }
+
+  Future<void> _persistSavedPairs() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        _savedPairsKey,
+        jsonEncode([for (final pair in _savedPairs) pair.toJson()]),
+      );
+    } catch (_) {
+      // Abaikan kegagalan tulis; daftar tetap hidup di sesi ini.
+    }
+  }
+
+  void _saveCurrentPair() {
+    final a = _cityA;
+    final b = _cityB;
+    if (a == null || b == null) return;
+
+    if (_currentPairSaved) {
+      _notify('Pasangan ${a.name} vs ${b.name} sudah tersimpan.');
+      return;
+    }
+    if (_savedPairs.length >= 6) {
+      _notify('Maksimal 6 pasangan tersimpan. Hapus salah satu dulu.');
+      return;
+    }
+
+    final pair = _SavedPair(a, b);
+    setState(() => _savedPairs = [..._savedPairs, pair]);
+    unawaited(_persistSavedPairs());
+    _notify('Pasangan ${pair.label} disimpan.');
+  }
+
+  void _deleteSavedPair(int index) {
+    if (index < 0 || index >= _savedPairs.length) return;
+    final pair = _savedPairs[index];
+    setState(() {
+      final next = [..._savedPairs]..removeAt(index);
+      _savedPairs = next;
+    });
+    unawaited(_persistSavedPairs());
+
+    final messenger = ScaffoldMessenger.of(context);
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text('Pasangan ${pair.label} dihapus.'),
+          action: SnackBarAction(
+            label: 'Urungkan',
+            onPressed: () => _restoreSavedPair(pair, index),
+          ),
+        ),
+      );
+  }
+
+  void _restoreSavedPair(_SavedPair pair, int index) {
+    if (!mounted) return;
+    if (_savedPairs.any(
+      (other) => sameComparePair(pair.a, pair.b, other.a, other.b),
+    )) {
+      return;
+    }
+    if (_savedPairs.length >= 6) {
+      _notify('Tidak bisa mengurungkan: daftar pasangan sudah penuh.');
+      return;
+    }
+    setState(() {
+      final next = [..._savedPairs];
+      next.insert(index.clamp(0, next.length), pair);
+      _savedPairs = next;
+    });
+    unawaited(_persistSavedPairs());
+    _notify('Pasangan ${pair.label} dikembalikan.');
+  }
+
+  void _resetToDefault() {
+    final a = _defaultA;
+    final b = _defaultB;
+    if (a == null || b == null) return;
+    _selectPair(a, b);
+    _notify('Kembali ke perbandingan awal.');
   }
 
   Future<void> _openPicker(bool isA) async {
@@ -237,18 +379,43 @@ class _CompareScreenState extends ConsumerState<CompareScreen> {
     final b = _readingB;
     final hasData = a != null && b != null;
     final lowerAqi = hasData ? (a.usAqi <= b.usAqi ? a.usAqi : b.usAqi) : null;
-    final topInset =
-        MediaQuery.paddingOf(context).top + kToolbarHeight + AppSpacing.md;
 
     return Scaffold(
       backgroundColor: AppTheme.night,
-      extendBodyBehindAppBar: true,
+      // AppBar solid: konten tidak pernah menggulir di belakang judul/tombol.
+      extendBodyBehindAppBar: false,
       appBar: AppBar(
         centerTitle: false,
-        backgroundColor: AppTheme.night.withValues(alpha: 0.55),
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        backgroundColor: AppTheme.night,
         surfaceTintColor: Colors.transparent,
+        foregroundColor: AppTheme.textPrimary,
+        // Batas tipis agar AppBar tetap terpisah dari konten saat digulir.
+        shape: const Border(
+          bottom: BorderSide(color: Color(0x1FFFFFFF), width: 1),
+        ),
         title: const _CompareTitle(),
         actions: [
+          if (!_isDefaultPair)
+            IconButton(
+              onPressed: _resetToDefault,
+              icon: const Icon(Icons.restart_alt_rounded),
+              tooltip: 'Kembalikan ke perbandingan awal',
+            ),
+          IconButton(
+            onPressed:
+                _cityA == null || _cityB == null ? null : _saveCurrentPair,
+            icon: Icon(
+              _currentPairSaved
+                  ? Icons.bookmark_rounded
+                  : Icons.bookmark_border_rounded,
+              color: _currentPairSaved ? AppTheme.accent : null,
+            ),
+            tooltip: _currentPairSaved
+                ? 'Pasangan tersimpan'
+                : 'Simpan pasangan ini',
+          ),
           _RefreshAction(
             loading: _initializing || _loading,
             onPressed: _load,
@@ -282,7 +449,7 @@ class _CompareScreenState extends ConsumerState<CompareScreen> {
             left: 0,
             right: 0,
             top: 0,
-            height: topInset + 160,
+            height: 160,
             child: IgnorePointer(
               child: DecoratedBox(
                 decoration: BoxDecoration(
@@ -305,25 +472,29 @@ class _CompareScreenState extends ConsumerState<CompareScreen> {
             // Golden Rule aksesibilitas: konten terakhir tidak menempel
             // ke tepi bawah / gesture bar.
             minimum: const EdgeInsets.only(bottom: AppSpacing.xxl),
-            child: ListView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: EdgeInsets.fromLTRB(
-                AppSpacing.lg,
-                topInset,
-                AppSpacing.lg,
-                AppSpacing.xl,
-              ),
-              children: [
-                Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 980),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: _buildChildren(),
-                    ),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final wide = constraints.maxWidth >= 760;
+                return ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.lg,
+                    AppSpacing.lg,
+                    AppSpacing.lg,
+                    AppSpacing.xl,
                   ),
-                ),
-              ],
+                  children: [
+                    Center(
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxWidth: wide ? 1180 : 980,
+                        ),
+                        child: _buildContent(context, wide: wide),
+                      ),
+                    ),
+                  ],
+                );
+              },
             ),
           ),
         ],
@@ -331,24 +502,8 @@ class _CompareScreenState extends ConsumerState<CompareScreen> {
     );
   }
 
-  List<Widget> _buildChildren() {
-    if (_initializing) {
-      return const [_PreparingView()];
-    }
-
-    final a = _cityA;
-    final b = _cityB;
-    if (a == null || b == null) {
-      return [
-        _ErrorPanel(
-          cities: 'kota yang dipilih',
-          onRetry: () => _bootstrap(),
-        ),
-      ];
-    }
-
-    final hasData = _readingA != null && _readingB != null;
-    final children = <Widget>[
+  List<Widget> _headerSection(CompareCityRef a, CompareCityRef b) {
+    return [
       const Text(
         'Pilih dua kota untuk melihat mana yang lebih bersih hari ini.',
         style: TextStyle(
@@ -369,6 +524,18 @@ class _CompareScreenState extends ConsumerState<CompareScreen> {
         onPickB: () => _openPicker(false),
         onSwap: _swap,
       ),
+      if (_savedPairs.isNotEmpty) ...[
+        const SizedBox(height: AppSpacing.md),
+        const Text('PASANGAN TERSIMPAN', style: AppTextStyles.sectionLabel),
+        const SizedBox(height: AppSpacing.sm),
+        _SavedPairChips(
+          pairs: _savedPairs,
+          currentA: a,
+          currentB: b,
+          onPick: (pair) => _selectPair(pair.a, pair.b),
+          onDelete: _deleteSavedPair,
+        ),
+      ],
       const SizedBox(height: AppSpacing.md),
       const Text('PINTASAN CEPAT', style: AppTextStyles.sectionLabel),
       const SizedBox(height: AppSpacing.sm),
@@ -379,101 +546,169 @@ class _CompareScreenState extends ConsumerState<CompareScreen> {
         onPickPair: _selectPair,
         onBlocked: _notify,
       ),
-      const SizedBox(height: AppSpacing.lg),
     ];
+  }
 
-    if (_loading && !hasData) {
-      children.add(_LoadingComparison(a: a, b: b));
-      return children;
+  Widget _column(List<Widget> children) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: children,
+    );
+  }
+
+  Widget _buildContent(BuildContext context, {required bool wide}) {
+    if (_initializing) {
+      return const _PreparingView();
     }
 
-    if (_error != null && !hasData) {
-      children.add(
-        _ErrorPanel(
-          cities: '${a.name} dan ${b.name}',
-          onRetry: _load,
-        ),
+    final a = _cityA;
+    final b = _cityB;
+    if (a == null || b == null) {
+      return _ErrorPanel(
+        cities: 'kota yang dipilih',
+        onRetry: () => _bootstrap(),
       );
-      return children;
     }
+
+    final header = _headerSection(a, b);
+    final hasData = _readingA != null && _readingB != null;
 
     if (!hasData) {
-      children.add(_LoadingComparison(a: a, b: b));
-      return children;
+      final panel = (_error != null && !_loading)
+          ? _ErrorPanel(
+              cities: '${a.name} dan ${b.name}',
+              onRetry: _load,
+            )
+          : _LoadingComparison(a: a, b: b);
+      if (wide) {
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: _column([...header]),
+            ),
+            const SizedBox(width: AppSpacing.lg),
+            Expanded(child: panel),
+          ],
+        );
+      }
+      return _column([
+        ...header,
+        const SizedBox(height: AppSpacing.lg),
+        panel,
+      ]);
     }
 
     final readingA = _readingA!;
     final readingB = _readingB!;
-    final verdict = _Verdict.from(readingA, readingB, a, b);
+    final verdict = CompareVerdict.from(readingA, readingB, a, b);
+    final pairKey = '${a.name}|${b.name}|${readingA.usAqi}|${readingB.usAqi}';
 
-    if (_loading) {
-      children.add(const _UpdatingRow());
-    }
-    if (_error != null) {
-      children.add(_StaleBanner(onRetry: _load));
-    }
-
-    children.addAll([
-      _VerdictCard(verdict: verdict),
+    final left = <Widget>[
+      ...header,
+      const SizedBox(height: AppSpacing.lg),
+      if (_loading) ...[
+        const _UpdatingRow(),
+        const SizedBox(height: AppSpacing.md),
+      ],
+      if (_error != null) ...[
+        _StaleBanner(onRetry: _load),
+        const SizedBox(height: AppSpacing.md),
+      ],
+      _CompareSwitch(
+        motionKey: 'verdict-$pairKey',
+        child: _VerdictCard(verdict: verdict),
+      ),
       const SizedBox(height: AppSpacing.lg),
       const Text('SKOR KOTA BERDAMPINGAN', style: AppTextStyles.sectionLabel),
       const SizedBox(height: AppSpacing.sm),
-      _ScoreCards(
-        cityA: a,
-        cityB: b,
-        readingA: readingA,
-        readingB: readingB,
-        tied: verdict.tied,
+      _CompareSwitch(
+        motionKey: 'score-$pairKey',
+        child: _ScoreCards(
+          cityA: a,
+          cityB: b,
+          readingA: readingA,
+          readingB: readingB,
+          tied: verdict.tied,
+        ),
+      ),
+    ];
+
+    final right = <Widget>[
+      _CompareSwitch(
+        motionKey: 'trend-${a.name}-${b.name}',
+        child: _CompareTrendCard(
+          cityA: a,
+          cityB: b,
+          pointsA: _hourlyA,
+          pointsB: _hourlyB,
+          loading: _hourlyLoading,
+        ),
       ),
       const SizedBox(height: AppSpacing.lg),
-      _CompareTrendCard(
-        cityA: a,
-        cityB: b,
-        pointsA: _hourlyA,
-        pointsB: _hourlyB,
-        loading: _hourlyLoading,
+      _CompareSwitch(
+        motionKey: 'pollutant-${a.name}-${b.name}',
+        child: _PollutantCard(
+          cityA: a,
+          cityB: b,
+          readingA: readingA,
+          readingB: readingB,
+        ),
       ),
+    ];
+
+    if (wide) {
+      return _column([
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(child: _column(left)),
+            const SizedBox(width: AppSpacing.lg),
+            Expanded(child: _column(right)),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        const _InfoNote(),
+      ]);
+    }
+
+    return _column([
+      ...left,
       const SizedBox(height: AppSpacing.lg),
-      _PollutantCard(
-        cityA: a,
-        cityB: b,
-        readingA: readingA,
-        readingB: readingB,
-      ),
+      ...right,
       const SizedBox(height: AppSpacing.lg),
       const _InfoNote(),
     ]);
-    return children;
   }
 }
 
 /// Representasi kota yang ringan untuk perbandingan.
-class _CompareCity {
+class CompareCityRef {
   final String name;
   final String? subtitle;
   final double lat;
   final double lon;
 
-  const _CompareCity({
+  const CompareCityRef({
     required this.name,
     required this.lat,
     required this.lon,
     this.subtitle,
   });
 
-  factory _CompareCity.fromCity(IdCity city) => _CompareCity(
+  factory CompareCityRef.fromCity(IdCity city) => CompareCityRef(
         name: city.name,
         lat: city.lat,
         lon: city.lon,
       );
 
-  factory _CompareCity.fromLocation(UserLocation location) => _CompareCity(
+  factory CompareCityRef.fromLocation(UserLocation location) => CompareCityRef(
         name: _shortName(location.name),
         lat: location.lat,
         lon: location.lon,
       );
 
-  factory _CompareCity.fromPlace(FavoritePlace place) => _CompareCity(
+  factory CompareCityRef.fromPlace(FavoritePlace place) => CompareCityRef(
         name: _shortName(place.name),
         subtitle: place.name,
         lat: place.lat,
@@ -486,33 +721,78 @@ String _shortName(String raw) {
   return first.isEmpty ? raw : first;
 }
 
-_CompareCity _cityByName(String name) {
+CompareCityRef _cityByName(String name) {
   final city = idCities.firstWhere((item) => item.name == name);
-  return _CompareCity.fromCity(city);
+  return CompareCityRef.fromCity(city);
 }
 
-bool _isJakarta(_CompareCity city) {
+bool _isJakarta(CompareCityRef city) {
   final jakarta = idCities.first;
   final closeEnough = (city.lat - jakarta.lat).abs() < 0.08 &&
       (city.lon - jakarta.lon).abs() < 0.08;
   return closeEnough || city.name.toLowerCase().contains('jakarta');
 }
 
-bool _sameCity(_CompareCity a, _CompareCity b) {
+bool sameCompareCity(CompareCityRef a, CompareCityRef b) {
   final sameName = a.name.trim().toLowerCase() == b.name.trim().toLowerCase();
   final closeEnough =
       (a.lat - b.lat).abs() < 0.05 && (a.lon - b.lon).abs() < 0.05;
   return sameName || closeEnough;
 }
 
-bool _pairMatches(
-  _CompareCity a,
-  _CompareCity b,
-  _CompareCity first,
-  _CompareCity second,
+bool sameComparePair(
+  CompareCityRef a,
+  CompareCityRef b,
+  CompareCityRef first,
+  CompareCityRef second,
 ) {
-  return (_sameCity(a, first) && _sameCity(b, second)) ||
-      (_sameCity(a, second) && _sameCity(b, first));
+  return (sameCompareCity(a, first) && sameCompareCity(b, second)) ||
+      (sameCompareCity(a, second) && sameCompareCity(b, first));
+}
+
+/// Pasangan kota favorit yang disimpan di perangkat pengguna.
+class _SavedPair {
+  final CompareCityRef a;
+  final CompareCityRef b;
+
+  const _SavedPair(this.a, this.b);
+
+  String get label => '${a.name} vs ${b.name}';
+
+  Map<String, Object?> toJson() => {
+        'a': _cityToJson(a),
+        'b': _cityToJson(b),
+      };
+
+  static _SavedPair? tryParse(Object? raw) {
+    if (raw is! Map) return null;
+    final a = _cityFromJson(raw['a']);
+    final b = _cityFromJson(raw['b']);
+    if (a == null || b == null || sameCompareCity(a, b)) return null;
+    return _SavedPair(a, b);
+  }
+}
+
+Map<String, Object?> _cityToJson(CompareCityRef city) => {
+      'name': city.name,
+      'lat': city.lat,
+      'lon': city.lon,
+      if (city.subtitle != null) 'subtitle': city.subtitle,
+    };
+
+CompareCityRef? _cityFromJson(Object? raw) {
+  if (raw is! Map) return null;
+  final name = raw['name'];
+  final lat = raw['lat'];
+  final lon = raw['lon'];
+  if (name is! String || lat is! num || lon is! num) return null;
+  final subtitle = raw['subtitle'];
+  return CompareCityRef(
+    name: name,
+    lat: lat.toDouble(),
+    lon: lon.toDouble(),
+    subtitle: subtitle is String ? subtitle : null,
+  );
 }
 
 String _clock(DateTime time) {
@@ -530,8 +810,8 @@ String _tzLabel(double lon) {
 
 /// Dua kartu kota + tombol tukar di tengah.
 class _CitySelector extends StatelessWidget {
-  final _CompareCity cityA;
-  final _CompareCity cityB;
+  final CompareCityRef cityA;
+  final CompareCityRef cityB;
   final VoidCallback onPickA;
   final VoidCallback onPickB;
   final VoidCallback onSwap;
@@ -577,7 +857,7 @@ class _CitySelector extends StatelessWidget {
 
 class _CitySlot extends StatelessWidget {
   final String label;
-  final _CompareCity city;
+  final CompareCityRef city;
   final Color accent;
   final VoidCallback onTap;
 
@@ -685,8 +965,8 @@ class _SwapButton extends StatelessWidget {
             onTap: onTap,
             customBorder: const CircleBorder(),
             child: const SizedBox(
-              width: 46,
-              height: 46,
+              width: 48,
+              height: 48,
               child: Icon(
                 Icons.swap_horiz_rounded,
                 color: AppTheme.accent,
@@ -700,12 +980,143 @@ class _SwapButton extends StatelessWidget {
   }
 }
 
+/// Transisi halus saat pasangan kota atau datanya berubah.
+///
+/// Menghormati preferensi aksesibilitas "reduce motion": bila animasi
+/// dinonaktifkan, konten langsung ditukar tanpa transisi.
+class _CompareSwitch extends StatelessWidget {
+  final String motionKey;
+  final Widget child;
+
+  const _CompareSwitch({required this.motionKey, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    final reduceMotion =
+        MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+    return AnimatedSwitcher(
+      duration:
+          reduceMotion ? Duration.zero : const Duration(milliseconds: 240),
+      switchInCurve: Curves.easeOutCubic,
+      switchOutCurve: Curves.easeInCubic,
+      transitionBuilder: (child, animation) {
+        return FadeTransition(
+          opacity: animation,
+          child: SlideTransition(
+            position: Tween<Offset>(
+              begin: const Offset(0, 0.02),
+              end: Offset.zero,
+            ).animate(animation),
+            child: child,
+          ),
+        );
+      },
+      child: KeyedSubtree(
+        key: ValueKey(motionKey),
+        child: child,
+      ),
+    );
+  }
+}
+
+/// Deretan chip pasangan kota favorit + tombol hapus per item.
+class _SavedPairChips extends StatelessWidget {
+  final List<_SavedPair> pairs;
+  final CompareCityRef currentA;
+  final CompareCityRef currentB;
+  final ValueChanged<_SavedPair> onPick;
+  final ValueChanged<int> onDelete;
+
+  const _SavedPairChips({
+    required this.pairs,
+    required this.currentA,
+    required this.currentB,
+    required this.onPick,
+    required this.onDelete,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 48,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        itemCount: pairs.length,
+        separatorBuilder: (_, __) => const SizedBox(width: AppSpacing.sm),
+        itemBuilder: (context, index) {
+          final pair = pairs[index];
+          final active = sameComparePair(
+            currentA,
+            currentB,
+            pair.a,
+            pair.b,
+          );
+          return Material(
+            color: active
+                ? AppTheme.accent.withValues(alpha: 0.16)
+                : Colors.white.withValues(alpha: 0.05),
+            borderRadius: BorderRadius.circular(999),
+            child: InkWell(
+              onTap: () => onPick(pair),
+              borderRadius: BorderRadius.circular(999),
+              child: Container(
+                padding: const EdgeInsets.only(left: AppSpacing.md, right: 2),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(
+                    color: active
+                        ? AppTheme.accent.withValues(alpha: 0.6)
+                        : Colors.white.withValues(alpha: 0.12),
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 148),
+                      child: Text(
+                        pair.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: active ? AppTheme.accent : AppTheme.textSoft,
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    Tooltip(
+                      message: 'Hapus pasangan tersimpan',
+                      child: IconButton(
+                        onPressed: () => onDelete(index),
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(
+                          minWidth: 48,
+                          minHeight: 48,
+                        ),
+                        iconSize: 16,
+                        visualDensity: VisualDensity.compact,
+                        color: AppTheme.textMuted,
+                        icon: const Icon(Icons.close_rounded),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
 /// Pintasan pasangan populer — geser horizontal (Universal Usability).
 class _ShortcutChips extends StatelessWidget {
-  final _CompareCity? myLocation;
-  final _CompareCity cityA;
-  final _CompareCity cityB;
-  final void Function(_CompareCity a, _CompareCity b) onPickPair;
+  final CompareCityRef? myLocation;
+  final CompareCityRef cityA;
+  final CompareCityRef cityB;
+  final void Function(CompareCityRef a, CompareCityRef b) onPickPair;
   final void Function(String message) onBlocked;
 
   const _ShortcutChips({
@@ -723,13 +1134,13 @@ class _ShortcutChips extends StatelessWidget {
 
     if (location != null) {
       final jakarta = _cityByName('Jakarta');
-      final blocked = _sameCity(location, jakarta);
+      final blocked = sameCompareCity(location, jakarta);
       chips.add(
         _ShortcutChip(
           label: 'Lokasi Saya vs Jakarta',
           icon:
               blocked ? Icons.lock_outline_rounded : Icons.my_location_rounded,
-          active: !blocked && _pairMatches(cityA, cityB, location, jakarta),
+          active: !blocked && sameComparePair(cityA, cityB, location, jakarta),
           muted: blocked,
           onTap: blocked
               ? () => onBlocked(
@@ -752,7 +1163,7 @@ class _ShortcutChips extends StatelessWidget {
         _ShortcutChip(
           label: '${pair.$1} vs ${pair.$2}',
           icon: Icons.compare_arrows_rounded,
-          active: _pairMatches(cityA, cityB, first, second),
+          active: sameComparePair(cityA, cityB, first, second),
           onTap: () => onPickPair(first, second),
         ),
       );
@@ -801,7 +1212,7 @@ class _ShortcutChip extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(999),
         child: Container(
-          constraints: const BoxConstraints(minHeight: 44),
+          constraints: const BoxConstraints(minHeight: 48),
           padding: const EdgeInsets.symmetric(horizontal: 14),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(999),
@@ -841,17 +1252,17 @@ class _ShortcutChip extends StatelessWidget {
 }
 
 /// Hasil perbandingan yang sudah dihitung sekali per pasangan bacaan.
-class _Verdict {
+class CompareVerdict {
   final bool tied;
   final String title;
   final int diff;
   final int percent;
-  final _CompareCity winner;
-  final _CompareCity loser;
+  final CompareCityRef winner;
+  final CompareCityRef loser;
   final Color color;
   final String advice;
 
-  const _Verdict({
+  const CompareVerdict({
     required this.tied,
     required this.title,
     required this.diff,
@@ -862,11 +1273,11 @@ class _Verdict {
     required this.advice,
   });
 
-  factory _Verdict.from(
+  factory CompareVerdict.from(
     AirQualityReading readingA,
     AirQualityReading readingB,
-    _CompareCity cityA,
-    _CompareCity cityB,
+    CompareCityRef cityA,
+    CompareCityRef cityB,
   ) {
     final aqiA = readingA.usAqi;
     final aqiB = readingB.usAqi;
@@ -879,7 +1290,7 @@ class _Verdict {
     final loserAqi = aWins ? aqiB : aqiA;
     final percent = loserAqi <= 0 ? 0 : ((diff / loserAqi) * 100).round();
 
-    return _Verdict(
+    return CompareVerdict(
       tied: tied,
       title: tied ? 'Kualitas Udara Setara' : '${winner.name} Lebih Bersih',
       diff: diff,
@@ -908,31 +1319,43 @@ class _Verdict {
 
 String _adviceFor({
   required bool tied,
-  required _CompareCity winner,
-  required _CompareCity loser,
+  required CompareCityRef winner,
+  required CompareCityRef loser,
   required int winnerAqi,
   required int loserAqi,
 }) {
+  // Bila keduanya sama-sama tidak sehat, saran harus menyebut keduanya —
+  // bukan hanya kota yang kalah — agar pengguna tidak salah menyimpulkan.
+  if (winnerAqi > 150) {
+    return 'Kedua kota berada di kategori Tidak Sehat — tunda aktivitas luar '
+        'ruangan bila memungkinkan dan pakai masker jika harus keluar.';
+  }
   if (tied) {
-    return 'Dua kota hampir sama — pilih yang paling dekat dan tetap cek kategori AQI sebelum keluar.';
+    if (winnerAqi > 100) {
+      return 'Dua kota hampir sama dan sama-sama kurang sehat — kurangi '
+          'aktivitas luar yang lama dan pantau kategori AQI.';
+    }
+    return 'Dua kota hampir sama — pilih yang paling dekat dan tetap cek '
+        'kategori AQI sebelum keluar.';
   }
   if (loserAqi > 150) {
-    return 'Di ${loser.name} udaranya belum sehat; batasi aktivitas luar dan pakai masker.';
+    return 'Di ${loser.name} udaranya belum sehat; batasi aktivitas luar dan '
+        'pakai masker.';
   }
   if (winnerAqi <= 50) {
-    return 'Untuk agenda luar ruangan, ${winner.name} pilihan paling nyaman hari ini.';
+    return 'Untuk agenda luar ruangan, ${winner.name} pilihan paling nyaman '
+        'hari ini.';
   }
   if (winnerAqi <= 100) {
-    return '${winner.name} lebih nyaman; kelompok sensitif tetap waspada saat lama di luar.';
+    return '${winner.name} lebih nyaman; kelompok sensitif tetap waspada saat '
+        'lama di luar.';
   }
-  if (winnerAqi <= 150) {
-    return '${winner.name} lebih rendah, tetapi tetap batasi aktivitas luar yang lama.';
-  }
-  return 'Kedua kota belum sehat — pilih ${winner.name} jika harus keluar, tetap pakai masker.';
+  return '${winner.name} lebih rendah, tetapi tetap batasi aktivitas luar yang '
+      'lama.';
 }
 
 class _VerdictCard extends StatelessWidget {
-  final _Verdict verdict;
+  final CompareVerdict verdict;
 
   const _VerdictCard({required this.verdict});
 
@@ -1074,8 +1497,8 @@ class _VerdictCard extends StatelessWidget {
 }
 
 class _ScoreCards extends StatelessWidget {
-  final _CompareCity cityA;
-  final _CompareCity cityB;
+  final CompareCityRef cityA;
+  final CompareCityRef cityB;
   final AirQualityReading readingA;
   final AirQualityReading readingB;
   final bool tied;
@@ -1125,7 +1548,7 @@ class _ScoreCards extends StatelessWidget {
 class _ScoreCard extends StatelessWidget {
   final String slotLabel;
   final Color slotColor;
-  final _CompareCity city;
+  final CompareCityRef city;
   final AirQualityReading reading;
   final bool isCleaner;
 
@@ -1449,8 +1872,8 @@ class _InfoNote extends StatelessWidget {
 
 /// Grafik dua garis 24 jam + legenda rata-rata + insight jam terbaik.
 class _CompareTrendCard extends StatelessWidget {
-  final _CompareCity cityA;
-  final _CompareCity cityB;
+  final CompareCityRef cityA;
+  final CompareCityRef cityB;
   final List<ForecastPoint>? pointsA;
   final List<ForecastPoint>? pointsB;
   final bool loading;
@@ -1565,8 +1988,8 @@ class _TrendUnavailable extends StatelessWidget {
 }
 
 class _TrendChart extends StatelessWidget {
-  final _CompareCity cityA;
-  final _CompareCity cityB;
+  final CompareCityRef cityA;
+  final CompareCityRef cityB;
   final List<ForecastPoint> pointsA;
   final List<ForecastPoint> pointsB;
 
@@ -1665,8 +2088,14 @@ class _TrendChart extends StatelessWidget {
                 topTitles: const AxisTitles(
                   sideTitles: SideTitles(showTitles: false),
                 ),
-                rightTitles: const AxisTitles(
-                  sideTitles: SideTitles(showTitles: false),
+                // Ruang kosong di kanan memberi margin agar label ambang
+                // tidak menempel ke tepi kartu/garis tren.
+                rightTitles: AxisTitles(
+                  sideTitles: SideTitles(
+                    showTitles: true,
+                    reservedSize: 46,
+                    getTitlesWidget: (_, __) => const SizedBox.shrink(),
+                  ),
                 ),
                 leftTitles: AxisTitles(
                   sideTitles: SideTitles(
@@ -1729,13 +2158,13 @@ class _TrendChart extends StatelessWidget {
                         label: HorizontalLineLabel(
                           show: true,
                           alignment: Alignment.topRight,
-                          padding: const EdgeInsets.only(right: 2, bottom: 2),
+                          padding: const EdgeInsets.only(right: 10, bottom: 4),
                           style: TextStyle(
                             color: AqiHelper.color(threshold.$1),
-                            fontSize: 9,
+                            fontSize: 9.5,
                             fontWeight: FontWeight.w700,
                             backgroundColor:
-                                AppTheme.night.withValues(alpha: 0.72),
+                                AppTheme.night.withValues(alpha: 0.82),
                           ),
                           labelResolver: (_) =>
                               '${threshold.$1} ${threshold.$2}',
@@ -1975,8 +2404,8 @@ class _PollutantSpec {
 }
 
 class _PollutantCard extends StatefulWidget {
-  final _CompareCity cityA;
-  final _CompareCity cityB;
+  final CompareCityRef cityA;
+  final CompareCityRef cityB;
   final AirQualityReading readingA;
   final AirQualityReading readingB;
 
@@ -2117,21 +2546,29 @@ class _PollutantCardState extends State<_PollutantCard> {
             ),
           ),
           const SizedBox(height: AppSpacing.md),
+          // Mini legenda tepat di atas bar: mengurangi beban ingatan jangka
+          // pendek saat pengguna sudah menggulir jauh dari pemilih kota.
+          Wrap(
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.xs,
+            children: [
+              _ColorLegend(
+                color: AppTheme.accent,
+                label: 'A = ${widget.cityA.name}',
+              ),
+              _ColorLegend(
+                color: AppTheme.sky,
+                label: 'B = ${widget.cityB.name}',
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.sm),
           for (final spec in visible)
             _PollutantBarRow(
               spec: spec,
               colorA: AppTheme.accent,
               colorB: AppTheme.sky,
             ),
-          const SizedBox(height: AppSpacing.xs),
-          Wrap(
-            spacing: AppSpacing.md,
-            runSpacing: AppSpacing.xs,
-            children: [
-              _ColorLegend(color: AppTheme.accent, label: widget.cityA.name),
-              _ColorLegend(color: AppTheme.sky, label: widget.cityB.name),
-            ],
-          ),
         ],
       ),
     );
@@ -2343,28 +2780,39 @@ class _ColorLegend extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          width: 8,
-          height: 8,
-          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-        ),
-        const SizedBox(width: AppSpacing.xs),
-        Flexible(
-          child: Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              color: AppTheme.textSoft,
-              fontSize: 10.5,
-              fontWeight: FontWeight.w600,
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.sm,
+        vertical: AppSpacing.xs,
+      ),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: color.withValues(alpha: 0.28)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 8,
+            height: 8,
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+          ),
+          const SizedBox(width: AppSpacing.xs),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: AppTheme.textSoft,
+                fontSize: 10.5,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -2445,8 +2893,8 @@ class _StaleBanner extends StatelessWidget {
 }
 
 class _LoadingComparison extends StatelessWidget {
-  final _CompareCity a;
-  final _CompareCity b;
+  final CompareCityRef a;
+  final CompareCityRef b;
 
   const _LoadingComparison({required this.a, required this.b});
 
@@ -2678,14 +3126,14 @@ class _RefreshAction extends StatelessWidget {
   }
 }
 
-Future<_CompareCity?> _showCompareCityPicker(
+Future<CompareCityRef?> _showCompareCityPicker(
   BuildContext context, {
   required String slotLabel,
-  required _CompareCity current,
-  required _CompareCity opponent,
-  required _CompareCity? myLocation,
+  required CompareCityRef current,
+  required CompareCityRef opponent,
+  required CompareCityRef? myLocation,
 }) {
-  return showModalBottomSheet<_CompareCity>(
+  return showModalBottomSheet<CompareCityRef>(
     context: context,
     isScrollControlled: true,
     backgroundColor: AppTheme.nightSurface,
@@ -2703,9 +3151,9 @@ Future<_CompareCity?> _showCompareCityPicker(
 
 class _CityPickerSheet extends ConsumerStatefulWidget {
   final String slotLabel;
-  final _CompareCity current;
-  final _CompareCity opponent;
-  final _CompareCity? myLocation;
+  final CompareCityRef current;
+  final CompareCityRef opponent;
+  final CompareCityRef? myLocation;
 
   const _CityPickerSheet({
     required this.slotLabel,
@@ -2796,12 +3244,12 @@ class _CityPickerSheetState extends ConsumerState<_CityPickerSheet> {
     });
   }
 
-  void _pick(_CompareCity city) {
-    if (_sameCity(city, widget.opponent)) return;
+  void _pick(CompareCityRef city) {
+    if (sameCompareCity(city, widget.opponent)) return;
     Navigator.of(context).pop(city);
   }
 
-  _CompareCity? get _pinned {
+  CompareCityRef? get _pinned {
     final location = widget.myLocation;
     if (location == null) return null;
     if (_query.isEmpty) return location;
@@ -2810,26 +3258,26 @@ class _CityPickerSheetState extends ConsumerState<_CityPickerSheet> {
         : null;
   }
 
-  List<_CompareCity> _localMatches(_CompareCity? pinned) {
+  List<CompareCityRef> _localMatches(CompareCityRef? pinned) {
     final query = _query.toLowerCase();
     return idCities
         .where(
             (city) => query.isEmpty || city.name.toLowerCase().contains(query))
-        .map(_CompareCity.fromCity)
-        .where((city) => pinned == null || !_sameCity(city, pinned))
+        .map(CompareCityRef.fromCity)
+        .where((city) => pinned == null || !sameCompareCity(city, pinned))
         .toList();
   }
 
-  List<_CompareCity> _remoteMatches(
-    _CompareCity? pinned,
-    List<_CompareCity> local,
+  List<CompareCityRef> _remoteMatches(
+    CompareCityRef? pinned,
+    List<CompareCityRef> local,
   ) {
-    final out = <_CompareCity>[];
+    final out = <CompareCityRef>[];
     for (final place in _remote) {
-      final city = _CompareCity.fromPlace(place);
-      if (pinned != null && _sameCity(city, pinned)) continue;
-      if (local.any((item) => _sameCity(item, city))) continue;
-      if (out.any((item) => _sameCity(item, city))) continue;
+      final city = CompareCityRef.fromPlace(place);
+      if (pinned != null && sameCompareCity(city, pinned)) continue;
+      if (local.any((item) => sameCompareCity(item, city))) continue;
+      if (out.any((item) => sameCompareCity(item, city))) continue;
       out.add(city);
     }
     return out;
@@ -3021,9 +3469,9 @@ class _CityPickerSheetState extends ConsumerState<_CityPickerSheet> {
     );
   }
 
-  Widget _cityRow(_CompareCity city, {required IconData icon}) {
-    final isOpponent = _sameCity(city, widget.opponent);
-    final isCurrent = _sameCity(city, widget.current);
+  Widget _cityRow(CompareCityRef city, {required IconData icon}) {
+    final isOpponent = sameCompareCity(city, widget.opponent);
+    final isCurrent = sameCompareCity(city, widget.current);
     final enabled = !isOpponent;
 
     return Padding(
