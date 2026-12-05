@@ -91,34 +91,6 @@ class SettingsScreen extends ConsumerWidget {
                 ],
               ),
               _Section(
-                label: 'DATA',
-                children: [
-                  _Tile(
-                    icon: Icons.refresh,
-                    color: AppTheme.sky,
-                    title: 'Muat ulang data udara',
-                    subtitle: 'Ambil ulang AQI dan prakiraan terbaru.',
-                    onTap: () {
-                      ref.invalidate(aqiProvider);
-                      ref.invalidate(forecastProvider);
-                      ref.invalidate(dailyForecastProvider);
-                      ref.invalidate(allCitiesProvider);
-                      ref.invalidate(placeAqiProvider);
-                      _snack(context, 'Memuat ulang data udara…');
-                    },
-                  ),
-                  _Tile(
-                    icon: Icons.favorite_border,
-                    color: AppTheme.dangerSoft,
-                    title: 'Hapus semua favorit',
-                    subtitle: favCount == 0
-                        ? 'Belum ada kota favorit.'
-                        : '$favCount kota tersimpan.',
-                    onTap: () => _clearFavorites(context, ref),
-                  ),
-                ],
-              ),
-              _Section(
                 label: 'BANTUAN',
                 children: [
                   _Tile(
