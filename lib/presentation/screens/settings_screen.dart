@@ -55,23 +55,6 @@ class SettingsScreen extends ConsumerWidget {
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
             children: [
               _Section(
-                label: 'AKUN',
-                children: [
-                  _Tile(
-                    icon: user == null
-                        ? Icons.person_outline
-                        : Icons.account_circle_outlined,
-                    color: AppTheme.accent,
-                    title: user == null ? 'Masuk / daftar' : user.displayName,
-                    subtitle: user == null
-                        ? 'Akun hanya diperlukan untuk membuat laporan '
-                            'komunitas. Fitur lain bebas dipakai tanpa akun.'
-                        : user.email,
-                    onTap: () => _open(context, const AuthScreen()),
-                  ),
-                ],
-              ),
-              _Section(
                 label: 'NOTIFIKASI',
                 children: [
                   _Tile(
