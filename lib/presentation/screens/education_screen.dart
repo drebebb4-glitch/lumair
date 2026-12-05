@@ -148,6 +148,8 @@ class _EducationScreenState extends ConsumerState<EducationScreen> {
                       child: Column(
                         children: [
                           learning,
+                          const SizedBox(height: 8),
+                          _SearchRow(articles: articles),
                         ],
                       ),
                     ),
@@ -158,7 +160,7 @@ class _EducationScreenState extends ConsumerState<EducationScreen> {
                     child: ListView(
                       physics: const AlwaysScrollableScrollPhysics(),
                       padding: const EdgeInsets.all(16),
-                      children: const [_ArtikelBerita()],
+                      children: [status, const SizedBox(height: 8), feed],
                     ),
                   ),
                 ],
@@ -172,7 +174,11 @@ class _EducationScreenState extends ConsumerState<EducationScreen> {
               children: [
                 learning,
                 const SizedBox(height: 8),
-                const _ArtikelBerita(),
+                _SearchRow(articles: articles),
+                const SizedBox(height: 8),
+                status,
+                const SizedBox(height: 8),
+                feed,
               ],
             );
           },
@@ -360,13 +366,16 @@ class _HeroCard extends StatelessWidget {
       margin: EdgeInsets.zero,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
       child: InkWell(
-        onTap: () => _openArticle(context, article),
+        onTap: () => Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const _ArtikelBeritaPage()),
+        ),
         child: SizedBox(
           height: 236,
           child: Stack(
             fit: StackFit.expand,
             children: [
-              _netImage(article.image),
+              _netImage(_fotoUrl),
               const DecoratedBox(
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
@@ -407,23 +416,23 @@ class _HeroCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(article.kicker,
+                    Text(_kicker,
                         style: TextStyle(
                             color: accent,
                             fontSize: 12,
                             fontWeight: FontWeight.w800,
                             letterSpacing: 1.6)),
                     const SizedBox(height: 5),
-                    Text(article.title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 18,
-                            fontWeight: FontWeight.w800,
-                            height: 1.25)),
+                    const Text(_judul,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                          height: 1.25)),
                     const SizedBox(height: 4),
-                    Text(article.teaser,
+                    Text(_lead,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
@@ -1130,9 +1139,11 @@ class _ArticleSearchDialogState extends State<_ArticleSearchDialog> {
 }
 
 // ---------------------------------------------------------------------------
-// BARU: satu artikel berita sesuai ketentuan dosen
+// BARU: satu halaman artikel sesuai ketentuan dosen.
+// Gayanya mengikuti _ArticleDetail.
 // ---------------------------------------------------------------------------
 
+const _kicker = 'PEDOMAN WHO';
 const _judul = 'WHO Perketat Batas Aman PM2.5 untuk Lindungi Kesehatan';
 const _penulis = '[Nama Anda]'; // GANTI dengan nama penulis
 const _tanggal = '5 Desember 2026';
@@ -1197,158 +1208,110 @@ const _sumber = [
       'https://www.iqair.com/qa/newsroom/2021-who-air-quality-guidelines',
 ];
 
-class _ArtikelBerita extends StatelessWidget {
-  const _ArtikelBerita();
+class _ArtikelBeritaPage extends StatelessWidget {
+  const _ArtikelBeritaPage();
 
-  static const _bodyStyle =
-      TextStyle(fontSize: 15, height: 1.7, color: AppTheme.textSoft);
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text(_kicker)),
+      body: OrientationBuilder(
+        builder: (context, orientation) {
+          if (orientation == Orientation.landscape) {
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  flex: 4,
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(20, 8, 12, 28),
+                    children: _foto(),
+                  ),
+                ),
+                Expanded(
+                  flex: 6,
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+                    children: _isi(),
+                  ),
+                ),
+              ],
+            );
+          }
+          return ListView(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+            children: [..._foto(), ..._isi()],
+          );
+        },
+      ),
+    );
+  }
+
+  /// Foto dan keterangan foto (caption).
+  List<Widget> _foto() => [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(18),
+          child: AspectRatio(aspectRatio: 16 / 9, child: _netImage(_fotoUrl)),
+        ),
+        Padding(
+          padding: const EdgeInsets.only(top: 12),
+          child: Text(_caption,
+              style: TextStyle(
+                  color: Colors.white.withValues(alpha: 0.4), fontSize: 12)),
+        ),
+      ];
 
   Widget _paragraf(String teks) => Padding(
         padding: const EdgeInsets.only(bottom: 14),
-        child: Text(teks, style: _bodyStyle),
+        child: Text(teks,
+            style: const TextStyle(
+                fontSize: 15, height: 1.75, color: AppTheme.textSoft)),
       );
 
   Widget _subjudul(String teks) => Padding(
         padding: const EdgeInsets.only(top: 8, bottom: 10),
         child: Text(teks,
-            style: const TextStyle(
-                color: AppTheme.textPrimary,
-                fontSize: 17,
-                fontWeight: FontWeight.w800)),
+            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
       );
 
-  Widget _sorotan() => ClipRRect(
-        borderRadius: BorderRadius.circular(22),
-        child: SizedBox(
-          height: 236,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              Image.network(
-                _fotoUrl,
-                fit: BoxFit.cover,
-                headers: _imgHeaders,
-                errorBuilder: (_, __, ___) =>
-                    Container(color: AppTheme.nightSurface),
-              ),
-              const DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      Colors.transparent,
-                      Colors.black54,
-                      Color(0xE6000000),
-                    ],
-                    stops: [0.3, 0.62, 1.0],
-                  ),
-                ),
-              ),
-              Positioned(
-                top: 12,
-                left: 12,
-                child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                  decoration: BoxDecoration(
-                    color: AppTheme.emerald,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: const Text('SOROTAN',
-                      style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 1.4)),
-                ),
-              ),
-              const Positioned(
-                left: 16,
-                right: 16,
-                bottom: 14,
-                child: Text(_judul,
-                    style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 18,
-                        height: 1.25,
-                        fontWeight: FontWeight.w800)),
-              ),
-            ],
-          ),
+  List<Widget> _isi() => [
+        const SizedBox(height: 14),
+        // Judul
+        const Text(_judul,
+            style: TextStyle(
+                fontSize: 22, fontWeight: FontWeight.w800, height: 1.3)),
+        const SizedBox(height: 6),
+        // Penulis dan tanggal publikasi
+        const Text('Oleh $_penulis  •  $_tanggal',
+            style: TextStyle(color: AppTheme.textMuted, fontSize: 12)),
+        const SizedBox(height: 10),
+        // Lead (teras berita)
+        const Text(_lead,
+            style: TextStyle(
+                color: AppTheme.textMuted,
+                fontSize: 14,
+                height: 1.55,
+                fontWeight: FontWeight.w500)),
+        const Divider(color: Color(0xFF1E293B), height: 32),
+        // Isi berita
+        for (final p in _isiAwal) _paragraf(p),
+        // Kutipan narasumber
+        _paragraf('$_kutipan\n— $_narasumber'),
+        for (final p in _isiLanjut) _paragraf(p),
+        // Data dan fakta pendukung
+        _subjudul('Data dan Fakta'),
+        for (final d in _data) _paragraf('•  $d'),
+        // Penutup berita
+        _subjudul('Penutup'),
+        _paragraf(_penutup),
+        // Sumber informasi
+        _subjudul('Sumber Informasi'),
+        for (final s in _sumber) _paragraf(s),
+        const SizedBox(height: 10),
+        const GlassChip(
+          icon: Icons.school_outlined,
+          label: 'Edukasi LUMAIR',
+          color: AppTheme.textMuted,
         ),
-      );
-
-  List<Widget> _artikel() => [
-        _sorotan(),
-                  const SizedBox(height: 8),
-                  const Text(_caption,
-                      style: TextStyle(
-                          color: AppTheme.textMuted,
-                          fontSize: 12,
-                          fontStyle: FontStyle.italic)),
-                  const SizedBox(height: 18),
-                  // Penulis dan tanggal publikasi
-                  const Text('Oleh $_penulis  •  $_tanggal',
-                      style:
-                          TextStyle(color: AppTheme.textMuted, fontSize: 12.5)),
-                  const SizedBox(height: 16),
-                  // Lead (teras berita)
-                  const Text(_lead,
-                      style: TextStyle(
-                          color: AppTheme.textPrimary,
-                          fontSize: 16,
-                          height: 1.65,
-                          fontWeight: FontWeight.w600)),
-                  const SizedBox(height: 16),
-                  // Isi berita
-                  for (final p in _isiAwal) _paragraf(p),
-                  // Kutipan narasumber
-                  Container(
-                    margin: const EdgeInsets.only(bottom: 16),
-                    padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
-                    decoration: const BoxDecoration(
-                      border: Border(
-                          left: BorderSide(color: AppTheme.accent, width: 3)),
-                    ),
-                    child: const Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(_kutipan,
-                            style: TextStyle(
-                                color: AppTheme.textPrimary,
-                                fontSize: 17,
-                                height: 1.5,
-                                fontStyle: FontStyle.italic)),
-                        SizedBox(height: 6),
-                        Text(_narasumber,
-                            style: TextStyle(
-                                color: AppTheme.textMuted, fontSize: 12)),
-                      ],
-                    ),
-                  ),
-                  for (final p in _isiLanjut) _paragraf(p),
-                  // Data dan fakta pendukung
-                  _subjudul('Data dan Fakta'),
-                  for (final d in _data) _paragraf('•  $d'),
-                  // Penutup berita
-                  _subjudul('Penutup'),
-                  _paragraf(_penutup),
-                  const Divider(height: 32),
-                  // Sumber informasi
-                  _subjudul('Sumber Informasi'),
-                  for (final s in _sumber)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: SelectableText(s,
-                          style: const TextStyle(
-                              color: AppTheme.textMuted, fontSize: 12)),
-                    ),
       ];
-
-  @override
-  Widget build(BuildContext context) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: _artikel(),
-      );
 }
