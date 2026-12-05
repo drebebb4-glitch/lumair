@@ -3,14 +3,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/app_theme.dart';
+import '../../core/aqi_helper.dart';
 import '../../core/constants.dart';
 import '../../domain/alert_provider.dart';
 import '../../domain/auth_provider.dart';
 import '../../domain/providers.dart';
 import '../widgets/glass.dart';
+import '../widgets/scale_strip.dart';
 import 'alert_settings_screen.dart';
 import 'auth_screen.dart';
-import 'home_screen.dart' show showAqiHelpSheet;
 
 /// Versi aplikasi yang ditampilkan di bagian "Tentang"
 /// (samakan dengan `version` di pubspec.yaml).
@@ -145,7 +146,7 @@ class SettingsScreen extends ConsumerWidget {
                     color: AppTheme.accent,
                     title: 'Apa itu AQI?',
                     subtitle: 'Penjelasan singkat skala kualitas udara.',
-                    onTap: () => showAqiHelpSheet(context),
+                    onTap: () => _showAqiInfo(context),
                   ),
                   _Tile(
                     icon: Icons.slideshow_outlined,
@@ -277,6 +278,82 @@ class SettingsScreen extends ConsumerWidget {
       _snack(context, 'Gagal mengatur ulang. Coba lagi.');
     }
   }
+}
+
+/// Lembar penjelasan AQI versi Pengaturan. Isinya sama dengan lembar di
+/// Beranda, tetapi bisa digulir dan memakai tinggi layar penuh sehingga tidak
+/// overflow pada layar pendek atau orientasi landscape.
+void _showAqiInfo(BuildContext context) {
+  const rows = [
+    (25, 'Aman buat semua orang'),
+    (75, 'Masih oke, sensitif mulai waspada'),
+    (125, 'Anak, lansia & asma mulai kena'),
+    (175, 'Semua orang mulai kerasa efek'),
+    (250, 'Serius — batasi aktivitas keluar'),
+    (400, 'Darurat — tetap di dalam ruangan'),
+  ];
+  showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    backgroundColor: AppTheme.nightSurface,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+    ),
+    builder: (ctx) => SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(20, 20, 20, 26),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('Apa itu AQI?',
+              style: TextStyle(
+                  color: AppTheme.textPrimary,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 18)),
+          const SizedBox(height: 8),
+          const Text(
+            'AQI = angka 0–500 yang nunjukin seberapa kotor udara yang lu hirup. '
+            'Makin TINGGI angkanya = makin KOTOR udaranya.',
+            style: AppTextStyles.body,
+          ),
+          const SizedBox(height: 14),
+          const AqiScaleStrip(aqi: 0),
+          const SizedBox(height: 14),
+          for (final r in rows)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 3),
+              child: Row(
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: AqiHelper.color(r.$1).withValues(alpha: 0.16),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                          color: AqiHelper.color(r.$1).withValues(alpha: 0.5)),
+                    ),
+                    child: Text('${r.$1}',
+                        style: TextStyle(
+                            color: AqiHelper.color(r.$1),
+                            fontWeight: FontWeight.w800,
+                            fontSize: 13)),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(r.$2,
+                        style: const TextStyle(
+                            color: AppTheme.textPrimary, fontSize: 13)),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    ),
+  );
 }
 
 /// Satu kelompok pengaturan: label + kartu kaca berisi baris-baris.
