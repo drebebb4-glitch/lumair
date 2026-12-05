@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'core/app_router.dart';
 import 'core/app_theme.dart';
 import 'data/services/alert_worker.dart';
 import 'data/services/notification_service.dart';
@@ -27,6 +28,7 @@ class LumairApp extends StatelessWidget {
       title: 'LUMAIR',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.dark,
+      onGenerateRoute: onGenerateAppRoute,
       home: const RootGate(),
     );
   }

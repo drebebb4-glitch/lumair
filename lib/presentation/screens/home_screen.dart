@@ -14,14 +14,44 @@ import 'forecast_screen.dart';
 import 'map_screen.dart';
 import 'settings_screen.dart';
 import '../../core/app_theme.dart';
+import '../../core/app_router.dart';
+import '../../domain/models/home_preferences.dart';
 
 /// Beranda LUMAIR 2.0 — pola app modern: hero AQI + skala + aktivitas
 /// + banner status + quick actions ke semua fitur.
-class HomeScreen extends ConsumerWidget {
+class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends ConsumerState<HomeScreen> {
+  HomePreferences _preferences = HomePreferences.defaults;
+
+  /// Membuka halaman preferensi lewat named route, lalu menerapkan hasilnya.
+  Future<void> _openPreferences() async {
+    final result = await Navigator.of(context).pushNamed<HomePreferences>(
+      AppRoutes.homePreferences,
+      arguments: _preferences,
+    );
+    if (!mounted || result == null) return;
+
+    setState(() => _preferences = result);
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            'Beranda diperbarui: ambang ${result.comfortThreshold.round()} AQI, '
+            '${result.visibleCardCount} kartu tambahan aktif.',
+          ),
+        ),
+      );
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final aqi = ref.watch(aqiProvider);
     return aqi.when(
       loading: () => const _StaticShell(
@@ -87,6 +117,21 @@ class HomeScreen extends ConsumerWidget {
                         color: AppTheme.sky,
                         text:
                             'Data langsung tidak tersedia. Angka ini data contoh, bukan data tersimpan.',
+                      ),
+                    ],
+                    const SizedBox(height: 10),
+                    _PreferenceBar(
+                      preferences: _preferences,
+                      onTap: _openPreferences,
+                    ),
+                    if (_preferences.shouldWarn(r.usAqi)) ...[
+                      const SizedBox(height: 8),
+                      _StatusBanner(
+                        icon: Icons.notifications_active_outlined,
+                        color: AppTheme.warning,
+                        text: 'AQI ${r.usAqi} melewati ambang nyamanmu '
+                            '(${_preferences.comfortThreshold.round()}). '
+                            '${AqiHelper.advice(r.usAqi)}',
                       ),
                     ],
                     const SizedBox(height: 14),
@@ -344,7 +389,7 @@ class HomeScreen extends ConsumerWidget {
                         ),
                       ),
                     ],
-                    if (forecast.isNotEmpty) ...[
+                    if (_preferences.showForecast && forecast.isNotEmpty) ...[
                       const SizedBox(height: 14),
                       InkWell(
                         borderRadius: BorderRadius.circular(24),
@@ -414,51 +459,53 @@ class HomeScreen extends ConsumerWidget {
                         ),
                       ),
                     ],
-                    const SizedBox(height: 14),
-                    GlassCard(
-                      gradient: LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [
-                          color.withValues(alpha: 0.14),
-                          Colors.white.withValues(alpha: 0.05),
-                        ],
-                      ),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 44,
-                            height: 44,
-                            decoration: BoxDecoration(
-                              color: color.withValues(alpha: 0.18),
-                              borderRadius: BorderRadius.circular(14),
-                              border: Border.all(
-                                  color: color.withValues(alpha: 0.45)),
+                    if (_preferences.showHealthAdvice) ...[
+                      const SizedBox(height: 14),
+                      GlassCard(
+                        gradient: LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [
+                            color.withValues(alpha: 0.14),
+                            Colors.white.withValues(alpha: 0.05),
+                          ],
+                        ),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 44,
+                              height: 44,
+                              decoration: BoxDecoration(
+                                color: color.withValues(alpha: 0.18),
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(
+                                    color: color.withValues(alpha: 0.45)),
+                              ),
+                              child: Icon(Icons.health_and_safety_outlined,
+                                  color: color, size: 24),
                             ),
-                            child: Icon(Icons.health_and_safety_outlined,
-                                color: color, size: 24),
-                          ),
-                          const SizedBox(width: 14),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                _sectionLabel('REKOMENDASI KESEHATAN'),
-                                const SizedBox(height: 4),
-                                Text(
-                                  AqiHelper.advice(r.usAqi),
-                                  style: const TextStyle(
-                                    color: AppTheme.textPrimary,
-                                    fontSize: 13.5,
-                                    height: 1.35,
+                            const SizedBox(width: 14),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  _sectionLabel('REKOMENDASI KESEHATAN'),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    AqiHelper.advice(r.usAqi),
+                                    style: const TextStyle(
+                                      color: AppTheme.textPrimary,
+                                      fontSize: 13.5,
+                                      height: 1.35,
+                                    ),
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
-                    ),
+                    ],
                     const SizedBox(height: 14),
                     GlassCard(
                       child: Column(
@@ -1011,6 +1058,83 @@ class _LocationPickerSheetState extends ConsumerState<_LocationPickerSheet> {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PreferenceBar extends StatelessWidget {
+  final HomePreferences preferences;
+  final VoidCallback onTap;
+
+  const _PreferenceBar({required this.preferences, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final color = AqiHelper.color(preferences.comfortThreshold.round());
+    final cards = preferences.visibleCardCount;
+    return Semantics(
+      button: true,
+      label: 'Atur personalisasi Beranda',
+      child: Material(
+        color: Colors.white.withValues(alpha: 0.05),
+        borderRadius: BorderRadius.circular(16),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: Colors.white.withValues(alpha: 0.10)),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(
+                    color: color.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(11),
+                  ),
+                  child: Icon(Icons.tune_rounded, size: 18, color: color),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Personalisasi Beranda',
+                        style: TextStyle(
+                          color: AppTheme.textPrimary,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 1),
+                      Text(
+                        'Ambang ${preferences.comfortThreshold.round()} AQI • '
+                        '$cards kartu tambahan aktif',
+                        style: AppTextStyles.caption,
+                      ),
+                    ],
+                  ),
+                ),
+                Text(
+                  'Atur',
+                  style: TextStyle(
+                    color: color,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(width: 2),
+                Icon(Icons.chevron_right, size: 18, color: color),
+              ],
+            ),
+          ),
         ),
       ),
     );
