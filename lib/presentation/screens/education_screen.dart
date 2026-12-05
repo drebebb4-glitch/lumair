@@ -1148,7 +1148,7 @@ const _judul = 'WHO Perketat Batas Aman PM2.5 untuk Lindungi Kesehatan';
 const _penulis = 'Dicky Taruna';
 const _tanggal = '5 Desember 2026';
 
-const _fotoAsset = 'assets/images/polusi.jpg';
+const _fotoAsset = 'assets/polusi.jpg';
 
 const _caption =
     'Langit di kawasan perkotaan tampak berkabut. Foto: [Dicky Taruna].';
