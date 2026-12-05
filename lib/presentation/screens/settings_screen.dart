@@ -6,12 +6,10 @@ import '../../core/app_theme.dart';
 import '../../core/aqi_helper.dart';
 import '../../core/constants.dart';
 import '../../domain/alert_provider.dart';
-import '../../domain/auth_provider.dart';
 import '../../domain/providers.dart';
 import '../widgets/glass.dart';
 import '../widgets/scale_strip.dart';
 import 'alert_settings_screen.dart';
-import 'auth_screen.dart';
 
 /// Versi aplikasi yang ditampilkan di bagian "Tentang"
 /// (samakan dengan `version` di pubspec.yaml).
@@ -25,7 +23,6 @@ class SettingsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final user = ref.watch(authUserProvider);
     final alertsOn = ref.watch(alertSettingsProvider.select((s) => s.enabled));
     final override = ref.watch(homeLocationProvider);
     final loc = ref.watch(locationProvider);
