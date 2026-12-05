@@ -26,7 +26,6 @@ class SettingsScreen extends ConsumerWidget {
     final alertsOn = ref.watch(alertSettingsProvider.select((s) => s.enabled));
     final override = ref.watch(homeLocationProvider);
     final loc = ref.watch(locationProvider);
-    final favCount = ref.watch(favoritesProvider.select((f) => f.length));
 
     final locName =
         loc.maybeWhen(data: (l) => l.name, orElse: () => 'memuat lokasi…');
@@ -149,74 +148,6 @@ class SettingsScreen extends ConsumerWidget {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(message)));
-  }
-
-  Future<bool> _confirm(
-    BuildContext context, {
-    required String title,
-    required String message,
-    required String confirmLabel,
-  }) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppTheme.nightSurface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-          side: BorderSide(color: Colors.white.withValues(alpha: 0.12)),
-        ),
-        title: Text(title,
-            style: const TextStyle(
-                color: AppTheme.textPrimary, fontWeight: FontWeight.w700)),
-        content: Text(message, style: AppTextStyles.body),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Batal'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(confirmLabel),
-          ),
-        ],
-      ),
-    );
-    return ok ?? false;
-  }
-
-  Future<void> _clearFavorites(BuildContext context, WidgetRef ref) async {
-    final favs = [...ref.read(favoritesProvider)];
-    if (favs.isEmpty) {
-      _snack(context, 'Belum ada kota favorit.');
-      return;
-    }
-    final notifier = ref.read(favoritesProvider.notifier);
-    final ok = await _confirm(
-      context,
-      title: 'Hapus semua favorit?',
-      message: '${favs.length} kota favorit akan dihapus dari daftar.',
-      confirmLabel: 'Hapus',
-    );
-    if (!ok) return;
-    for (final f in favs) {
-      await notifier.remove(f.id);
-    }
-    if (!context.mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text('${favs.length} favorit dihapus.'),
-          action: SnackBarAction(
-            label: 'Urungkan',
-            onPressed: () async {
-              for (var i = 0; i < favs.length; i++) {
-                await notifier.restore(favs[i], i);
-              }
-            },
-          ),
-        ),
-      );
   }
 
   Future<void> _resetOnboarding(BuildContext context) async {
