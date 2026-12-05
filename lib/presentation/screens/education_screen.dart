@@ -1145,7 +1145,7 @@ class _ArticleSearchDialogState extends State<_ArticleSearchDialog> {
 
 const _kicker = 'PEDOMAN WHO';
 const _judul = 'WHO Perketat Batas Aman PM2.5 untuk Lindungi Kesehatan';
-const _penulis = '[Nama Anda]'; // GANTI dengan nama penulis
+const _penulis = 'Dicky Taruna';
 const _tanggal = '5 Desember 2026';
 
 const _fotoUrl =
