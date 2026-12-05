@@ -6,6 +6,7 @@ import '../../core/app_theme.dart';
 import '../../domain/models/air_quality.dart';
 import '../../domain/providers.dart';
 import '../widgets/glass.dart';
+import 'compare_screen.dart';
 
 /// Prakiraan — trend chart interaktif + insight + ringkasan 4 hari.
 class ForecastScreen extends ConsumerWidget {
@@ -28,83 +29,109 @@ class ForecastScreen extends ConsumerWidget {
           purpose: 'Jawabannya: udara bakal makin buruk atau enggak?',
         ),
       ),
-      body: forecast.when(
-        loading: () => const Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              CircularProgressIndicator(),
-              SizedBox(height: AppSpacing.md),
-              Text('Mengambil data dari Open-Meteo…', style: AppTextStyles.hint),
-            ],
-          ),
-        ),
-        error: (e, _) => Center(
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.xl),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(Icons.cloud_off_rounded,
-                    color: AppTheme.textMuted, size: 36),
-                const SizedBox(height: AppSpacing.md),
-                const Text('Gagal memuat data prakiraan',
-                    style: AppTextStyles.body, textAlign: TextAlign.center),
-                const SizedBox(height: AppSpacing.xs),
-                Text('$e',
-                    style: AppTextStyles.caption, textAlign: TextAlign.center),
-                const SizedBox(height: AppSpacing.lg),
-                FilledButton.icon(
-                  onPressed: () => ref.invalidate(forecastProvider),
-                  icon: const Icon(Icons.refresh_rounded, size: 18),
-                  label: const Text('Coba lagi'),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              AppSpacing.md,
+              AppSpacing.lg,
+              0,
+            ),
+            child: _CompareEntryPill(
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const CompareScreen(),
                 ),
-              ],
+              ),
             ),
           ),
-        ),
-        data: (points) {
-          if (points.isEmpty) {
-            return const Center(
-                child: Text('Data prakiraan tidak tersedia (offline).'));
-          }
-          final best = points.reduce((a, b) => a.aqi <= b.aqi ? a : b);
-          final worst = points.reduce((a, b) => a.aqi >= b.aqi ? a : b);
-          final maxAqi = worst.aqi;
-          final maxPm25 =
-              points.map((p) => p.pm25).reduce((a, b) => a > b ? a : b);
-          final avgFirst =
-              points.take(6).map((p) => p.aqi).reduce((a, b) => a + b) /
-                  points.take(6).length;
-          final avgLast = points
-                  .skip(points.length - 6)
-                  .map((p) => p.aqi)
-                  .reduce((a, b) => a + b) /
-              (points.length > 6 ? points.skip(points.length - 6).length : 6);
+          Expanded(
+            child: forecast.when(
+              loading: () => const Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    CircularProgressIndicator(),
+                    SizedBox(height: AppSpacing.md),
+                    Text('Mengambil data dari Open-Meteo…',
+                        style: AppTextStyles.hint),
+                  ],
+                ),
+              ),
+              error: (e, _) => Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(AppSpacing.xl),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.cloud_off_rounded,
+                          color: AppTheme.textMuted, size: 36),
+                      const SizedBox(height: AppSpacing.md),
+                      const Text('Gagal memuat data prakiraan',
+                          style: AppTextStyles.body,
+                          textAlign: TextAlign.center),
+                      const SizedBox(height: AppSpacing.xs),
+                      Text('$e',
+                          style: AppTextStyles.caption,
+                          textAlign: TextAlign.center),
+                      const SizedBox(height: AppSpacing.lg),
+                      FilledButton.icon(
+                        onPressed: () => ref.invalidate(forecastProvider),
+                        icon: const Icon(Icons.refresh_rounded, size: 18),
+                        label: const Text('Coba lagi'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              data: (points) {
+                if (points.isEmpty) {
+                  return const Center(
+                      child: Text('Data prakiraan tidak tersedia (offline).'));
+                }
+                final best = points.reduce((a, b) => a.aqi <= b.aqi ? a : b);
+                final worst = points.reduce((a, b) => a.aqi >= b.aqi ? a : b);
+                final maxAqi = worst.aqi;
+                final maxPm25 =
+                    points.map((p) => p.pm25).reduce((a, b) => a > b ? a : b);
+                final avgFirst =
+                    points.take(6).map((p) => p.aqi).reduce((a, b) => a + b) /
+                        points.take(6).length;
+                final avgLast = points
+                        .skip(points.length - 6)
+                        .map((p) => p.aqi)
+                        .reduce((a, b) => a + b) /
+                    (points.length > 6
+                        ? points.skip(points.length - 6).length
+                        : 6);
 
-          // Responsif: landscape = layout dashboard dua kolom (referensi IQAir),
-          // portrait = satu kolom seperti semula. Keduanya memakai widget
-          // section yang sama agar identitas visual konsisten (Golden Rule 1).
-          final landscape =
-              MediaQuery.of(context).orientation == Orientation.landscape;
-          final dataLayout = _LayoutData(
-            points: points,
-            best: best,
-            worst: worst,
-            maxAqi: maxAqi,
-            maxPm25: maxPm25,
-            avgFirst: avgFirst,
-            avgLast: avgLast,
-            daily: daily,
-          );
-          return landscape
-              ? _LandscapeBody(
-                  data: dataLayout,
-                )
-              : _PortraitBody(
-                  data: dataLayout,
+                // Responsif: landscape = layout dashboard dua kolom (referensi IQAir),
+                // portrait = satu kolom seperti semula. Keduanya memakai widget
+                // section yang sama agar identitas visual konsisten (Golden Rule 1).
+                final landscape =
+                    MediaQuery.of(context).orientation == Orientation.landscape;
+                final dataLayout = _LayoutData(
+                  points: points,
+                  best: best,
+                  worst: worst,
+                  maxAqi: maxAqi,
+                  maxPm25: maxPm25,
+                  avgFirst: avgFirst,
+                  avgLast: avgLast,
+                  daily: daily,
                 );
-        },
+                return landscape
+                    ? _LandscapeBody(
+                        data: dataLayout,
+                      )
+                    : _PortraitBody(
+                        data: dataLayout,
+                      );
+              },
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -1141,6 +1168,92 @@ class _PmRow extends StatelessWidget {
                     fontWeight: FontWeight.w700)),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Pintasan ke layar Bandingkan Kota — selalu terlihat di bagian atas tab
+/// Prakiraan, dengan tinggi sentuh 48dp dan label yang jelas.
+class _CompareEntryPill extends StatelessWidget {
+  final VoidCallback onTap;
+
+  const _CompareEntryPill({required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: 'Bandingkan Kota. Buka perbandingan kualitas udara dua kota.',
+      child: Tooltip(
+        message: 'Bandingkan kualitas udara dua kota',
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: BorderRadius.circular(999),
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(999),
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 48),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.md,
+                vertical: AppSpacing.sm,
+              ),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(999),
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    AppTheme.accent.withValues(alpha: 0.18),
+                    Colors.white.withValues(alpha: 0.04),
+                  ],
+                ),
+                border: Border.all(
+                  color: AppTheme.accent.withValues(alpha: 0.5),
+                ),
+              ),
+              child: const Row(
+                children: [
+                  Icon(
+                    Icons.compare_arrows_rounded,
+                    color: AppTheme.accent,
+                    size: 20,
+                  ),
+                  SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Bandingkan Kota',
+                          style: TextStyle(
+                            color: AppTheme.textPrimary,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        Text(
+                          'Lihat mana yang lebih bersih hari ini',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTextStyles.caption,
+                        ),
+                      ],
+                    ),
+                  ),
+                  SizedBox(width: AppSpacing.sm),
+                  Icon(
+                    Icons.chevron_right_rounded,
+                    color: AppTheme.accent,
+                    size: 20,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
