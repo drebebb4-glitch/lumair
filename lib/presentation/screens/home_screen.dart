@@ -12,6 +12,7 @@ import '../widgets/activity_card.dart';
 import 'detail_screen.dart';
 import 'forecast_screen.dart';
 import 'map_screen.dart';
+import 'settings_screen.dart';
 import '../../core/app_theme.dart';
 
 /// Beranda LUMAIR 2.0 — pola app modern: hero AQI + skala + aktivitas
@@ -473,6 +474,21 @@ class HomeScreen extends ConsumerWidget {
                             child: ActivityCard(aqi: r.usAqi),
                           ),
                         ],
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    SizedBox(
+                      width: double.infinity,
+                      child: _QuickAction(
+                        icon: Icons.settings_outlined,
+                        label: 'Pengaturan',
+                        sub: 'Notifikasi, lokasi, data',
+                        color: AppTheme.accent,
+                        onTap: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                              builder: (_) => const SettingsScreen()),
+                        ),
                       ),
                     ),
                     const SizedBox(height: 14),
