@@ -21,6 +21,9 @@ class AlertStore {
   static const _settingsKey = 'lumair_alert_settings';
   static const _historyKey = 'lumair_alert_history';
   static const _homeKey = 'lumair_alert_home';
+  static const _snoozeKey = 'lumair_alert_snooze_until';
+  static const _logKey = 'lumair_alert_log';
+  static const _logMax = 15;
   // Sama dengan FavoritesNotifier._key di providers.dart.
   static const _favsKey = 'lumair_favs';
 
@@ -71,6 +74,62 @@ class AlertStore {
     try {
       await (await _prefs())
           .setString(_historyKey, jsonEncode(h.map((k, v) => MapEntry(k, v.toJson()))));
+    } catch (_) {}
+  }
+
+  // ---- Tunda (snooze) ----
+
+  /// Menahan notifikasi non-darurat sampai [duration] dari sekarang.
+  Future<void> snoozeFor(Duration duration) async {
+    try {
+      final until = DateTime.now().add(duration);
+      await (await _prefs()).setString(_snoozeKey, until.toIso8601String());
+    } catch (_) {}
+  }
+
+  Future<DateTime?> loadSnoozeUntil() async {
+    try {
+      final raw = (await _prefs()).getString(_snoozeKey);
+      return raw == null ? null : DateTime.parse(raw);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> clearSnooze() async {
+    try {
+      await (await _prefs()).remove(_snoozeKey);
+    } catch (_) {}
+  }
+
+  // ---- Riwayat notifikasi terkirim ----
+
+  Future<List<AlertLogEntry>> loadLog() async {
+    try {
+      final raw = (await _prefs()).getString(_logKey);
+      if (raw == null) return [];
+      return [
+        for (final e in jsonDecode(raw) as List)
+          if (AlertLogEntry.fromJson(e) != null) AlertLogEntry.fromJson(e)!,
+      ];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  /// Entri terbaru ditaruh paling depan; hanya [_logMax] terakhir disimpan.
+  Future<void> appendLog(List<AlertLogEntry> entries) async {
+    if (entries.isEmpty) return;
+    try {
+      final all = [...entries.reversed, ...await loadLog()].take(_logMax).toList();
+      await (await _prefs())
+          .setString(_logKey, jsonEncode([for (final e in all) e.toJson()]));
+    } catch (_) {}
+  }
+
+  Future<void> clearLog() async {
+    try {
+      await (await _prefs()).remove(_logKey);
     } catch (_) {}
   }
 

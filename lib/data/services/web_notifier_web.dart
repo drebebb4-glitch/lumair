@@ -24,6 +24,15 @@ bool webNotificationsSupported() {
   }
 }
 
+/// 'granted' | 'denied' | 'default' | 'unsupported'.
+String webNotificationPermission() {
+  try {
+    return JsNotification.permission;
+  } catch (_) {
+    return 'unsupported';
+  }
+}
+
 /// Harus dipanggil dari aksi pengguna (mis. mengetuk tombol/saklar).
 Future<bool> requestWebNotificationPermission() async {
   try {

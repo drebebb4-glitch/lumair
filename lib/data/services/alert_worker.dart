@@ -1,6 +1,5 @@
 import 'package:flutter/foundation.dart';
 import 'package:workmanager/workmanager.dart';
-import '../../core/aqi_helper.dart';
 import '../../domain/alert_engine.dart';
 import '../api/openmeteo_api.dart';
 import 'alert_store.dart';
@@ -102,7 +101,10 @@ class AlertChecker {
     if (places.isEmpty) return const AlertRunResult();
 
     final history = await _store.loadHistory();
+    final snoozeUntil = await _store.loadSnoozeUntil();
     final active = <AqiAlert>[];
+    final delivered = <AlertLogEntry>[];
+    final summaryLines = <String>[];
     var sent = 0;
     var fetchFailures = 0;
     var showFailures = 0;
@@ -124,7 +126,8 @@ class AlertChecker {
           settings: settings,
           now: t,
         );
-      } catch (_) {
+      } catch (e) {
+        debugPrint('AlertChecker: gagal mengambil data ${place.name}: $e');
         // Satu lokasi gagal (offline/timeout) tidak boleh menghentikan yang lain.
         fetchFailures++;
         continue;
@@ -141,6 +144,9 @@ class AlertChecker {
         if (AlertEngine.blockedByQuietHours(alert: alert, settings: settings, now: t)) {
           continue; // tidak dicatat → akan dikirim setelah jam tenang selesai
         }
+        if (AlertEngine.blockedBySnooze(alert: alert, snoozeUntil: snoozeUntil, now: t)) {
+          continue; // ditunda pengguna lewat tombol di notifikasi
+        }
         if (!AlertEngine.shouldNotify(
             alert: alert, previous: history[place.key], now: t)) {
           continue;
@@ -148,23 +154,31 @@ class AlertChecker {
       }
 
       try {
-        await _notifier.show(
-          placeKey: place.key,
-          title: alert.title,
-          body: alert.body,
-          color: AqiHelper.color(alert.aqi),
-        );
+        await _notifier.showAlert(alert);
         history[place.key] = AlertHistoryEntry(
           severity: alert.severity,
           kind: alert.kind,
           notifiedAt: t,
         );
         sent++;
-      } catch (_) {
+        summaryLines.add('${alert.placeName}: ${alert.levelPhrase} (AQI ${alert.aqi})');
+        delivered.add(AlertLogEntry(
+          placeName: alert.placeName,
+          aqi: alert.aqi,
+          severity: alert.severity,
+          kind: alert.kind,
+          time: t,
+        ));
+      } catch (e) {
+        debugPrint('AlertChecker: gagal menampilkan notifikasi: $e');
         showFailures++;
       }
     }
 
+    try {
+      await _notifier.showSummary(summaryLines);
+    } catch (_) {}
+    await _store.appendLog(delivered);
     await _store.saveHistory(history);
     return AlertRunResult(
       placeCount: places.length,

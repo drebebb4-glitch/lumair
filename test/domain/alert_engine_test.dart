@@ -97,4 +97,44 @@ void main() {
     expect(r.minSeverity, 3);
     expect(r.leadHours, 12);
   });
+
+  test('judul & isi notifikasi memakai bahasa yang jelas', () {
+    final a = eval(130, const [])!;
+    expect(a.title, 'Udara kurang sehat di Jakarta');
+    expect(a.body, contains('AQI 130'));
+    expect(a.body, contains(a.recommendation));
+
+    final f = eval(80, fc({17: 120, 18: 160}))!;
+    expect(f.title, contains('akan memburuk'));
+    expect(f.body, contains('17:00'));
+    expect(f.body, contains('18:00'));
+  });
+
+  test('payload notifikasi bisa dibaca kembali', () {
+    final f = eval(80, fc({17: 120, 18: 160}))!;
+    final r = AqiAlert.fromPayload(f.toPayload())!;
+    expect(r.placeName, 'Jakarta');
+    expect(r.kind, AlertKind.forecast);
+    expect(r.aqi, f.aqi);
+    expect(r.firstTime, f.firstTime);
+    expect(AqiAlert.fromPayload('bukan json'), isNull);
+    expect(AqiAlert.fromPayload(null), isNull);
+  });
+
+  test('tunda menahan notifikasi biasa, tetapi tidak yang darurat', () {
+    AqiAlert alert(int sev) => AqiAlert(
+        placeKey: 'k',
+        placeName: 'X',
+        kind: AlertKind.current,
+        aqi: sev >= 4 ? 250 : 130,
+        severity: sev);
+    final until = now.add(const Duration(hours: 3));
+    bool blocked(AqiAlert a, DateTime? u, DateTime t) =>
+        AlertEngine.blockedBySnooze(alert: a, snoozeUntil: u, now: t);
+
+    expect(blocked(alert(2), until, now), isTrue);
+    expect(blocked(alert(4), until, now), isFalse);
+    expect(blocked(alert(2), null, now), isFalse);
+    expect(blocked(alert(2), until, now.add(const Duration(hours: 4))), isFalse);
+  });
 }

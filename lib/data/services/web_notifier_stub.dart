@@ -3,6 +3,8 @@
 
 bool webNotificationsSupported() => false;
 
+String webNotificationPermission() => 'unsupported';
+
 Future<bool> requestWebNotificationPermission() async => false;
 
 bool showWebNotification({

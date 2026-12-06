@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import '../core/aqi_helper.dart';
 import 'models/air_quality.dart';
 import 'models/alert_settings.dart';
@@ -30,23 +32,124 @@ class AqiAlert {
 
   String get category => AqiHelper.category(aqi);
 
+  /// Frasa pendek untuk judul notifikasi. Kategori "Sensitif" sengaja tidak
+  /// dipakai mentah-mentah karena ambigu bagi orang awam.
+  String get levelPhrase {
+    switch (severity) {
+      case 2:
+        return 'kurang sehat';
+      case 3:
+        return 'tidak sehat';
+      case 4:
+        return 'sangat tidak sehat';
+      case 5:
+        return 'berbahaya';
+      default:
+        return 'sedang';
+    }
+  }
+
+  /// Saran tindakan singkat sesuai tingkat bahaya (dipakai di notifikasi
+  /// dan halaman detail peringatan).
+  String get recommendation {
+    if (severity >= 4) {
+      return 'Sebaiknya tetap di dalam ruangan dan hindari olahraga di luar.';
+    }
+    if (severity == 3) {
+      return 'Pakai masker saat keluar dan kurangi aktivitas di luar ruangan. '
+          'Anak dan penderita asma sebaiknya di dalam ruangan.';
+    }
+    return 'Pakai masker bila lama di luar. Anak, lansia, dan penderita asma '
+        'batasi aktivitas di luar ruangan.';
+  }
+
   String get title => kind == AlertKind.current
-      ? 'Udara $category di $placeName'
+      ? 'Udara $levelPhrase di $placeName'
       : 'Peringatan dini: udara di $placeName akan memburuk';
 
   String get body {
     if (kind == AlertKind.current) {
-      return 'AQI $aqi ($category). ${AqiHelper.advice(aqi)}';
+      return 'AQI $aqi, kategori $category. $recommendation';
     }
     final first = _hhmm(firstTime!);
     final peak = _hhmm(peakTime ?? firstTime!);
     final when = first == peak ? 'sekitar pukul $first' : 'mulai pukul $first, puncak $peak';
-    return 'AQI diprediksi mencapai $aqi ($category) $when. '
-        '${AqiHelper.advice(aqi)}';
+    return 'Diprediksi $levelPhrase (AQI $aqi) $when. $recommendation';
   }
 
   static String _hhmm(DateTime t) =>
       '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+
+  /// Isi yang dibawa notifikasi supaya saat diketuk aplikasi bisa membuka
+  /// halaman detail tanpa mengambil ulang data.
+  String toPayload() => jsonEncode({
+        'placeKey': placeKey,
+        'placeName': placeName,
+        'kind': kind.name,
+        'aqi': aqi,
+        'severity': severity,
+        'firstTime': firstTime?.toIso8601String(),
+        'peakTime': peakTime?.toIso8601String(),
+      });
+
+  static AqiAlert? fromPayload(String? raw) {
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      final m = jsonDecode(raw) as Map<String, dynamic>;
+      DateTime? t(Object? v) => v == null ? null : DateTime.parse(v as String);
+      return AqiAlert(
+        placeKey: m['placeKey'] as String,
+        placeName: m['placeName'] as String,
+        kind: AlertKind.values.firstWhere((k) => k.name == m['kind']),
+        aqi: (m['aqi'] as num).toInt(),
+        severity: (m['severity'] as num).toInt(),
+        firstTime: t(m['firstTime']),
+        peakTime: t(m['peakTime']),
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+}
+
+/// Satu baris riwayat notifikasi yang benar-benar terkirim (untuk layar
+/// pengaturan). Beda dengan [AlertHistoryEntry] yang hanya untuk anti-spam.
+class AlertLogEntry {
+  final String placeName;
+  final int aqi;
+  final int severity;
+  final AlertKind kind;
+  final DateTime time;
+  const AlertLogEntry({
+    required this.placeName,
+    required this.aqi,
+    required this.severity,
+    required this.kind,
+    required this.time,
+  });
+
+  Map<String, dynamic> toJson() => {
+        'placeName': placeName,
+        'aqi': aqi,
+        'severity': severity,
+        'kind': kind.name,
+        'time': time.toIso8601String(),
+      };
+
+  static AlertLogEntry? fromJson(Object? raw) {
+    try {
+      final m = raw as Map<String, dynamic>;
+      return AlertLogEntry(
+        placeName: m['placeName'] as String,
+        aqi: (m['aqi'] as num).toInt(),
+        severity: (m['severity'] as num).toInt(),
+        kind: AlertKind.values.firstWhere((k) => k.name == m['kind']),
+        time: DateTime.parse(m['time'] as String),
+      );
+    } catch (_) {
+      return null;
+    }
+  }
 }
 
 /// Catatan peringatan terakhir yang sudah dikirim per lokasi (anti-spam).
@@ -156,6 +259,17 @@ class AlertEngine {
     required DateTime now,
   }) {
     return settings.isQuietAt(now) &&
+        alert.severity < AlertSettings.emergencySeverity;
+  }
+
+  /// "Tunda" menahan notifikasi sampai waktu tertentu, kecuali darurat.
+  static bool blockedBySnooze({
+    required AqiAlert alert,
+    required DateTime? snoozeUntil,
+    required DateTime now,
+  }) {
+    return snoozeUntil != null &&
+        now.isBefore(snoozeUntil) &&
         alert.severity < AlertSettings.emergencySeverity;
   }
 }
