@@ -5,7 +5,8 @@ import 'package:lumair/domain/models/alert_settings.dart';
 
 void main() {
   final now = DateTime(2026, 11, 6, 14, 0);
-  const settings = AlertSettings(enabled: true, minSeverity: 2, leadHours: 6);
+  const settings = AlertSettings(
+      enabled: true, minSeverity: 2, leadHours: 6, earlyWarning: true);
 
   List<ForecastPoint> fc(Map<int, int> hourToAqi) => [
         for (final e in hourToAqi.entries)

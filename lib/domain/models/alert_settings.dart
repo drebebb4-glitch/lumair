@@ -27,10 +27,10 @@ class AlertSettings {
   const AlertSettings({
     this.enabled = false,
     this.minSeverity = 2,
-    this.earlyWarning = true,
+    this.earlyWarning = false,
     this.leadHours = 6,
-    this.includeFavorites = true,
-    this.quietEnabled = true,
+    this.includeFavorites = false,
+    this.quietEnabled = false,
     this.quietStartHour = 22,
     this.quietEndHour = 6,
   });
