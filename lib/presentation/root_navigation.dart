@@ -187,17 +187,17 @@ class _RootNavState extends ConsumerState<_RootNav> {
         ),
       ),
       bottomNavigationBar: Container(
-        decoration: BoxDecoration(
+        decoration: const BoxDecoration(
           color: AppTheme.nightSurface,
           border: Border(
-            top: BorderSide(color: Colors.white.withValues(alpha: 0.08)),
+            top: BorderSide(color: AppTheme.border),
           ),
         ),
         child: SafeArea(
           top: false,
           child: BottomNavigationBar(
             type: BottomNavigationBarType.fixed,
-            backgroundColor: Colors.transparent,
+            backgroundColor: AppTheme.nightSurface,
             elevation: 0,
             currentIndex: _index,
             selectedItemColor: AppTheme.accent,
@@ -292,13 +292,13 @@ class _BrandHeader extends ConsumerWidget {
                     ),
                   ),
                   const SizedBox(width: 12),
-                  Text(
+                  const Text(
                     'LUMAIR',
                     style: TextStyle(
                       fontSize: 20,
                       fontWeight: FontWeight.w800,
                       letterSpacing: 2.5,
-                      color: Colors.white.withValues(alpha: 0.95),
+                      color: AppTheme.textPrimary,
                     ),
                   ),
                 ],
@@ -350,9 +350,9 @@ class _BrandHeader extends ConsumerWidget {
                                 height: 38,
                                 decoration: BoxDecoration(
                                   shape: BoxShape.circle,
-                                  color: Colors.white.withValues(alpha: 0.08),
+                                  color: AppTheme.surfaceHigh,
                                   border: Border.all(
-                                    color: Colors.white.withValues(alpha: 0.22),
+                                    color: AppTheme.border,
                                   ),
                                 ),
                                 child: const Icon(

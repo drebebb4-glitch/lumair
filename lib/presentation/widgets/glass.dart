@@ -45,6 +45,38 @@ class GlassCard extends StatelessWidget {
   }
 }
 
+/// Kartu solid — pengganti kartu kaca untuk layar yang menekankan keterbacaan.
+/// Tidak memakai transparansi/gradien agar teks selalu kontras.
+class SolidCard extends StatelessWidget {
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+  final double radius;
+  final Color? color;
+  final Color? borderColor;
+
+  const SolidCard({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.all(20),
+    this.radius = 24,
+    this.color,
+    this.borderColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: color ?? AppTheme.surface,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(radius),
+        side: BorderSide(color: borderColor ?? AppTheme.border),
+      ),
+      child: Padding(padding: padding, child: child),
+    );
+  }
+}
+
 /// Judul screen + 1 kalimat "guna fitur ini" — biar orang awam langsung
 /// paham tab buat apa, gak perlu nebak.
 class ScreenTitle extends StatelessWidget {

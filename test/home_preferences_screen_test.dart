@@ -5,7 +5,7 @@ import 'package:lumair/domain/models/home_preferences.dart';
 import 'package:lumair/presentation/screens/home_preferences_screen.dart';
 
 void main() {
-  testWidgets('checkbox dan slider memperbarui pratinjau lewat setState',
+  testWidgets('checkbox, switch, dan slider memperbarui pratinjau lewat setState',
       (tester) async {
     await tester.binding.setSurfaceSize(const Size(430, 1800));
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -14,8 +14,28 @@ void main() {
       const MaterialApp(home: HomePreferencesScreen()),
     );
 
-    // Chip pratinjau + judul checkbox = 2 teks sebelum dimatikan.
+    // Chip pratinjau + judul switch = 2 teks sebelum dimatikan.
     expect(find.text('Rekomendasi kesehatan'), findsNWidgets(2));
+
+    // Hanya Peringatan ambang pribadi yang memakai Switch.
+    expect(find.byType(CheckboxListTile), findsNWidgets(2));
+    expect(find.byType(SwitchListTile), findsOneWidget);
+    expect(
+      find.widgetWithText(SwitchListTile, 'Peringatan ambang pribadi'),
+      findsOneWidget,
+    );
+
+    // Switch peringatan ambang pribadi dapat dimatikan dan dinyalakan lagi.
+    final alertSwitch = find.widgetWithText(
+      SwitchListTile,
+      'Peringatan ambang pribadi',
+    );
+    await tester.tap(alertSwitch);
+    await tester.pump();
+    expect(find.text('Peringatan ambang nonaktif'), findsOneWidget);
+    await tester.tap(alertSwitch);
+    await tester.pump();
+    expect(find.text('Peringatan ambang nonaktif'), findsNothing);
 
     await tester.tap(
       find.widgetWithText(CheckboxListTile, 'Rekomendasi kesehatan'),

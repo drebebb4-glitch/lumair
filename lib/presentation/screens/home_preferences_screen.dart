@@ -8,9 +8,10 @@ import '../widgets/glass.dart';
 /// Halaman pengaturan tampilan Beranda.
 ///
 /// Konsep yang dipakai:
-/// - `StatefulWidget` + `setState` untuk checkbox dan slider.
+/// - `StatefulWidget` + `setState` untuk checkbox, switch, dan slider.
 /// - `Navigator.pop(result)` untuk mengembalikan preferensi ke Beranda.
 /// - Halaman ini dibuka lewat named route (lihat `core/app_router.dart`).
+/// - Semua latar memakai warna solid dari tema agar teks mudah dibaca.
 class HomePreferencesScreen extends StatefulWidget {
   final HomePreferences initialPreferences;
 
@@ -76,7 +77,10 @@ class _HomePreferencesScreenState extends State<HomePreferencesScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppTheme.night,
-      appBar: AppBar(title: const Text('Personalisasi Beranda')),
+      appBar: AppBar(
+        backgroundColor: AppTheme.night,
+        title: const Text('Personalisasi Beranda'),
+      ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [
@@ -90,7 +94,7 @@ class _HomePreferencesScreenState extends State<HomePreferencesScreen> {
           const SizedBox(height: AppSpacing.xl),
           const Text('KARTU YANG TAMPIL', style: AppTextStyles.sectionLabel),
           const SizedBox(height: AppSpacing.sm),
-          GlassCard(
+          SolidCard(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
             child: Column(
               children: [
@@ -102,7 +106,7 @@ class _HomePreferencesScreenState extends State<HomePreferencesScreen> {
                   onChanged: (value) =>
                       setState(() => _showHealthAdvice = value),
                 ),
-                const Divider(height: 1, color: Color(0x1FFFFFFF)),
+                const Divider(height: 1, color: AppTheme.border),
                 _PreferenceCheckbox(
                   icon: Icons.show_chart,
                   title: 'Prakiraan beberapa jam',
@@ -116,11 +120,11 @@ class _HomePreferencesScreenState extends State<HomePreferencesScreen> {
           const SizedBox(height: AppSpacing.xl),
           const Text('AMBANG KENYAMANAN', style: AppTextStyles.sectionLabel),
           const SizedBox(height: AppSpacing.sm),
-          GlassCard(
+          SolidCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _PreferenceCheckbox(
+                _PreferenceSwitch(
                   icon: Icons.notifications_active_outlined,
                   title: 'Peringatan ambang pribadi',
                   subtitle:
@@ -144,11 +148,9 @@ class _HomePreferencesScreenState extends State<HomePreferencesScreen> {
                         vertical: 5,
                       ),
                       decoration: BoxDecoration(
-                        color: _thresholdColor.withValues(alpha: 0.14),
+                        color: AppTheme.solidTint(_thresholdColor),
                         borderRadius: BorderRadius.circular(999),
-                        border: Border.all(
-                          color: _thresholdColor.withValues(alpha: 0.45),
-                        ),
+                        border: Border.all(color: _thresholdColor),
                       ),
                       child: Text(
                         '${_threshold.round()} AQI',
@@ -172,8 +174,9 @@ class _HomePreferencesScreenState extends State<HomePreferencesScreen> {
                   data: SliderTheme.of(context).copyWith(
                     activeTrackColor: _thresholdColor,
                     thumbColor: _thresholdColor,
-                    overlayColor: _thresholdColor.withValues(alpha: 0.16),
+                    overlayColor: AppTheme.solidTint(_thresholdColor, 0.28),
                     valueIndicatorColor: _thresholdColor,
+                    inactiveTrackColor: AppTheme.surfaceHigh,
                     showValueIndicator: ShowValueIndicator.always,
                   ),
                   child: Slider(
@@ -230,15 +233,9 @@ class _HomePreferencesScreenState extends State<HomePreferencesScreen> {
 
   Widget _buildPreview() {
     final thresholdColor = _thresholdColor;
-    return GlassCard(
-      gradient: LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [
-          thresholdColor.withValues(alpha: 0.20),
-          Colors.white.withValues(alpha: 0.04),
-        ],
-      ),
+    return SolidCard(
+      color: AppTheme.solidTint(thresholdColor, 0.14),
+      borderColor: AppTheme.solidBorder(thresholdColor),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -251,8 +248,9 @@ class _HomePreferencesScreenState extends State<HomePreferencesScreen> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                 decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.08),
+                  color: AppTheme.surfaceHigh,
                   borderRadius: BorderRadius.circular(999),
+                  border: Border.all(color: AppTheme.border),
                 ),
                 child: const Text(
                   'contoh AQI $_previewAqi',
@@ -262,13 +260,11 @@ class _HomePreferencesScreenState extends State<HomePreferencesScreen> {
             ],
           ),
           const SizedBox(height: AppSpacing.md),
-          Container(
+          SolidCard(
+            radius: 14,
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.06),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: Colors.white.withValues(alpha: 0.10)),
-            ),
+            color: AppTheme.surfaceHigh,
+            borderColor: AppTheme.border,
             child: Row(
               children: [
                 Icon(Icons.tune_rounded, size: 18, color: thresholdColor),
@@ -309,11 +305,9 @@ class _HomePreferencesScreenState extends State<HomePreferencesScreen> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
               decoration: BoxDecoration(
-                color: AppTheme.warning.withValues(alpha: 0.12),
+                color: AppTheme.solidTint(AppTheme.warning, 0.18),
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: AppTheme.warning.withValues(alpha: 0.45),
-                ),
+                border: Border.all(color: AppTheme.warning),
               ),
               child: Row(
                 children: [
@@ -412,6 +406,48 @@ class _PreferenceCheckbox extends StatelessWidget {
   }
 }
 
+class _PreferenceSwitch extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  const _PreferenceSwitch({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.value,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return SwitchListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+      controlAffinity: ListTileControlAffinity.trailing,
+      activeThumbColor: AppTheme.night,
+      activeTrackColor: AppTheme.accent,
+      inactiveThumbColor: AppTheme.textMuted,
+      inactiveTrackColor: AppTheme.surfaceHigh,
+      trackOutlineColor: WidgetStateProperty.resolveWith(
+        (_) => AppTheme.border,
+      ),
+      secondary: Icon(
+        icon,
+        color: value ? AppTheme.accent : AppTheme.textMuted,
+      ),
+      title: Text(title, style: AppTextStyles.sectionTitle),
+      subtitle: Padding(
+        padding: const EdgeInsets.only(top: 2),
+        child: Text(subtitle, style: AppTextStyles.hint),
+      ),
+      value: value,
+      onChanged: onChanged,
+    );
+  }
+}
+
 class _PreviewChip extends StatelessWidget {
   final IconData icon;
   final String label;
@@ -428,9 +464,9 @@ class _PreviewChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
+        color: AppTheme.solidTint(color, 0.16),
         borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: color.withValues(alpha: 0.35)),
+        border: Border.all(color: AppTheme.solidBorder(color)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,

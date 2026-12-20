@@ -8,6 +8,10 @@ class AppTheme {
   static const ink = Color(0xFF0F172A); // teks di atas terang (legacy)
   static const night = Color(0xFF070B14); // latar gelap utama
   static const nightSurface = Color(0xFF0B1220); // navbar / panel
+  // Permukaan solid untuk konten utama (tanpa transparansi agar mudah dibaca).
+  static const surface = Color(0xFF101A2E);
+  static const surfaceHigh = Color(0xFF17233A);
+  static const border = Color(0xFF2B3A55);
 
   // Token warna bersama (Golden Rule 1: konsistensi) — jangan hardcode di layar.
   static const textPrimary = Color(0xFFE2E8F0);
@@ -20,6 +24,13 @@ class AppTheme {
   static const danger = Color(0xFFEF4444);
   static const dangerSoft = Color(0xFFF87171);
   static const warning = Color(0xFFFBBF24);
+
+  /// Campuran warna solid (opaque) untuk latar lembut bernuansa aksen AQI.
+  static Color solidTint(Color accent, [double amount = 0.18]) =>
+      Color.lerp(surface, accent, amount)!;
+
+  /// Warna garis tepi solid yang selaras dengan aksen.
+  static Color solidBorder(Color accent) => Color.lerp(surface, accent, 0.55)!;
 
   static ThemeData get dark {
     final scheme = ColorScheme.fromSeed(
@@ -51,8 +62,11 @@ class AppTheme {
       listTileTheme: const ListTileThemeData(
         iconColor: Color(0xFF94A3B8),
         titleTextStyle: TextStyle(
+            fontFamily: 'Plus Jakarta Sans',
             color: Color(0xFFE2E8F0), fontWeight: FontWeight.w600, fontSize: 15),
-        subtitleTextStyle: TextStyle(color: Color(0xFF94A3B8), fontSize: 13),
+        subtitleTextStyle: TextStyle(
+            fontFamily: 'Plus Jakarta Sans',
+            color: Color(0xFF94A3B8), fontSize: 13),
       ),
       appBarTheme: const AppBarTheme(
         centerTitle: true,
@@ -70,7 +84,8 @@ class AppTheme {
         style: FilledButton.styleFrom(
           backgroundColor: emerald,
           foregroundColor: Colors.white,
-          textStyle: const TextStyle(fontWeight: FontWeight.w700),
+          textStyle: const TextStyle(
+              fontFamily: 'Plus Jakarta Sans', fontWeight: FontWeight.w700),
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),

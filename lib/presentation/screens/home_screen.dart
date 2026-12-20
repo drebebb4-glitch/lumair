@@ -4,7 +4,6 @@ import '../../core/aqi_helper.dart';
 import '../../core/cities.dart';
 import '../../domain/models/air_quality.dart';
 import '../../domain/providers.dart';
-import '../widgets/aurora_background.dart';
 import '../widgets/glass.dart';
 import '../widgets/aqi_gauge.dart';
 import '../widgets/scale_strip.dart';
@@ -86,20 +85,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               orElse: () => const <ForecastPoint>[],
             );
         return Scaffold(
-          backgroundColor: Colors.transparent,
-          body: Stack(
-            fit: StackFit.expand,
-            children: [
-              AuroraBackground(
-                  accent: color, severity: AqiHelper.severity(r.usAqi)),
-              RefreshIndicator(
-                color: Colors.white,
-                backgroundColor: AppTheme.nightSurface,
-                onRefresh: () async {
-                  ref.invalidate(locationProvider);
-                  await ref.read(aqiProvider.future);
-                },
-                child: ListView(
+          backgroundColor: AppTheme.night,
+          body: RefreshIndicator(
+            color: Colors.white,
+            backgroundColor: AppTheme.nightSurface,
+            onRefresh: () async {
+              ref.invalidate(locationProvider);
+              await ref.read(aqiProvider.future);
+            },
+            child: ListView(
                   physics: const AlwaysScrollableScrollPhysics(),
                   padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
                   children: [
@@ -135,15 +129,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       ),
                     ],
                     const SizedBox(height: 14),
-                    GlassCard(
-                      gradient: LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [
-                          color.withValues(alpha: 0.22),
-                          color.withValues(alpha: 0.08),
-                        ],
-                      ),
+                    SolidCard(
+                      color: AppTheme.solidTint(color, 0.14),
+                      borderColor: AppTheme.solidBorder(color),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -179,10 +167,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                                 ),
                                               ),
                                             ),
-                                            Icon(Icons.expand_more,
+                                            const Icon(Icons.expand_more,
                                                 size: 20,
-                                                color: Colors.white
-                                                    .withValues(alpha: 0.7)),
+                                                color: AppTheme.textSoft),
                                           ],
                                         ),
                                       ),
@@ -198,8 +185,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           const SizedBox(height: 8),
                           Text(
                             _indonesianDate(r.time),
-                            style: TextStyle(
-                              color: Colors.white.withValues(alpha: 0.9),
+                            style: const TextStyle(
+                              color: AppTheme.textPrimary,
                               fontSize: 14,
                               fontWeight: FontWeight.w600,
                             ),
@@ -207,14 +194,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           const SizedBox(height: 3),
                           Text(
                             'Diukur ${_clockTime(r.time)} • ${_relativeTime(r.time, now)}',
-                            style: TextStyle(
-                              color: Colors.white.withValues(alpha: 0.72),
+                            style: const TextStyle(
+                              color: AppTheme.textMuted,
                               fontSize: 12,
                             ),
                           ),
                           const Padding(
                             padding: EdgeInsets.symmetric(vertical: 14),
-                            child: Divider(height: 1, color: Colors.white24),
+                            child: Divider(height: 1, color: AppTheme.border),
                           ),
                           Row(
                             children: [
@@ -222,10 +209,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                 width: 44,
                                 height: 44,
                                 decoration: BoxDecoration(
-                                  color: color.withValues(alpha: 0.18),
+                                  color: AppTheme.solidTint(color),
                                   shape: BoxShape.circle,
-                                  border: Border.all(
-                                      color: color.withValues(alpha: 0.5)),
+                                  border: Border.all(color: color),
                                 ),
                                 child: Icon(Icons.spa_outlined,
                                     color: color, size: 24),
@@ -288,11 +274,30 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           if (pollutants.isNotEmpty) ...[
                             const SizedBox(height: 12),
                             Center(
-                              child: GlassChip(
-                                icon: Icons.blur_on,
-                                label:
-                                    'Dominan ${AqiHelper.dominantLabel(pollutants.first.key)}',
-                                color: color,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 12, vertical: 7),
+                                decoration: BoxDecoration(
+                                  color: AppTheme.solidTint(color),
+                                  borderRadius: BorderRadius.circular(999),
+                                  border: Border.all(
+                                      color: AppTheme.solidBorder(color)),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(Icons.blur_on,
+                                        size: 14, color: color),
+                                    const SizedBox(width: 5),
+                                    Text(
+                                      'Dominan ${AqiHelper.dominantLabel(pollutants.first.key)}',
+                                      style: TextStyle(
+                                          color: color,
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w600),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
                           ],
@@ -300,7 +305,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       ),
                     ),
                     const SizedBox(height: 14),
-                    GlassCard(
+                    SolidCard(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -334,7 +339,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     ),
                     if (pollutants.isNotEmpty) ...[
                       const SizedBox(height: 14),
-                      GlassCard(
+                      SolidCard(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -398,7 +403,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           MaterialPageRoute(
                               builder: (_) => const ForecastScreen()),
                         ),
-                        child: GlassCard(
+                        child: SolidCard(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
@@ -427,12 +432,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                       width: 82,
                                       padding: const EdgeInsets.all(8),
                                       decoration: BoxDecoration(
-                                        color: Colors.white
-                                            .withValues(alpha: 0.06),
+                                        color: AppTheme.surfaceHigh,
                                         borderRadius: BorderRadius.circular(14),
                                         border: Border.all(
-                                            color: forecastColor.withValues(
-                                                alpha: 0.4)),
+                                            color: AppTheme.solidBorder(
+                                                forecastColor)),
                                       ),
                                       child: Column(
                                         mainAxisAlignment:
@@ -461,25 +465,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     ],
                     if (_preferences.showHealthAdvice) ...[
                       const SizedBox(height: 14),
-                      GlassCard(
-                        gradient: LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: [
-                            color.withValues(alpha: 0.14),
-                            Colors.white.withValues(alpha: 0.05),
-                          ],
-                        ),
+                      SolidCard(
+                        color: AppTheme.solidTint(color, 0.14),
+                        borderColor: AppTheme.solidBorder(color),
                         child: Row(
                           children: [
                             Container(
                               width: 44,
                               height: 44,
                               decoration: BoxDecoration(
-                                color: color.withValues(alpha: 0.18),
+                                color: AppTheme.solidTint(color),
                                 borderRadius: BorderRadius.circular(14),
-                                border: Border.all(
-                                    color: color.withValues(alpha: 0.45)),
+                                border: Border.all(color: color),
                               ),
                               child: Icon(Icons.health_and_safety_outlined,
                                   color: color, size: 24),
@@ -507,7 +504,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       ),
                     ],
                     const SizedBox(height: 14),
-                    GlassCard(
+                    SolidCard(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -555,8 +552,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   ],
                 ),
               ),
-            ],
-          ),
         );
       },
     );
@@ -643,9 +638,9 @@ class _StatusBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.15),
+        color: AppTheme.solidTint(color),
         borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: color.withValues(alpha: 0.5)),
+        border: Border.all(color: color),
       ),
       child: Text(label,
           style: TextStyle(
@@ -670,8 +665,9 @@ class _WeatherValue extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.06),
+        color: AppTheme.surfaceHigh,
         borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppTheme.border),
       ),
       child: Row(
         children: [
@@ -684,8 +680,8 @@ class _WeatherValue extends StatelessWidget {
                 Text(label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.65),
+                    style: const TextStyle(
+                        color: AppTheme.textMuted,
                         fontSize: 12)),
                 const SizedBox(height: 3),
                 Text(value,
@@ -703,8 +699,8 @@ class _WeatherValue extends StatelessWidget {
 }
 
 Widget _sectionLabel(String s) => Text(s,
-    style: TextStyle(
-      color: Colors.white.withValues(alpha: 0.72),
+    style: const TextStyle(
+      color: AppTheme.textMuted,
       fontSize: 12,
       fontWeight: FontWeight.w700,
       letterSpacing: 1.4,
@@ -724,8 +720,8 @@ class _AqiHelpButton extends StatelessWidget {
         height: 20,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          color: Colors.white.withValues(alpha: 0.14),
-          border: Border.all(color: Colors.white.withValues(alpha: 0.25)),
+          color: AppTheme.surfaceHigh,
+          border: Border.all(color: AppTheme.border),
         ),
         child: const Center(
           child: Text('?',
@@ -767,13 +763,11 @@ void showAqiHelpSheet(BuildContext context) {
                   fontWeight: FontWeight.w800,
                   fontSize: 18)),
           const SizedBox(height: 8),
-          Text(
+          const Text(
             'AQI = angka 0–500 yang nunjukin seberapa kotor udara yang lu hirup. '
             'Makin TINGGI angkanya = makin KOTOR udaranya.',
             style: TextStyle(
-                color: Colors.white.withValues(alpha: 0.7),
-                fontSize: 13.5,
-                height: 1.45),
+                color: AppTheme.textSoft, fontSize: 13.5, height: 1.45),
           ),
           const SizedBox(height: 14),
           const AqiScaleStrip(aqi: 0), // strip referensi (marker di 0)
@@ -788,10 +782,9 @@ void showAqiHelpSheet(BuildContext context) {
                     height: 40,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      color: AqiHelper.color(r.$1).withValues(alpha: 0.16),
+                      color: AppTheme.solidTint(AqiHelper.color(r.$1)),
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                          color: AqiHelper.color(r.$1).withValues(alpha: 0.5)),
+                      border: Border.all(color: AqiHelper.color(r.$1)),
                     ),
                     child: Text('${r.$1}',
                         style: TextStyle(
@@ -881,10 +874,10 @@ class _LocationPickerSheetState extends ConsumerState<_LocationPickerSheet> {
                     fontWeight: FontWeight.w800,
                     fontSize: 18)),
             const SizedBox(height: 6),
-            Text(
+            const Text(
               'Pilihan ini bakal dipakai terus di semua tab sampai lu balikin ke GPS.',
               style: TextStyle(
-                  color: Colors.white.withValues(alpha: 0.55), fontSize: 12.5),
+                  color: AppTheme.textMuted, fontSize: 12.5),
             ),
             const SizedBox(height: 14),
 
@@ -892,13 +885,13 @@ class _LocationPickerSheetState extends ConsumerState<_LocationPickerSheet> {
             Container(
               decoration: BoxDecoration(
                 color: override == null
-                    ? AppTheme.accent.withValues(alpha: 0.10)
-                    : Colors.white.withValues(alpha: 0.05),
+                    ? AppTheme.solidTint(AppTheme.accent)
+                    : AppTheme.surfaceHigh,
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(
                     color: override == null
-                        ? AppTheme.accent.withValues(alpha: 0.5)
-                        : Colors.white.withValues(alpha: 0.10)),
+                        ? AppTheme.accent
+                        : AppTheme.border),
               ),
               child: ListTile(
                 leading: gps.maybeWhen(
@@ -931,9 +924,8 @@ class _LocationPickerSheetState extends ConsumerState<_LocationPickerSheet> {
                     l.isFallback
                         ? 'Sinyal GPS gak aktif — posisi kira-kira ini'
                         : '${l.lat.toStringAsFixed(4)}, ${l.lon.toStringAsFixed(4)}',
-                    style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.5),
-                        fontSize: 12),
+                    style: const TextStyle(
+                        color: AppTheme.textMuted, fontSize: 12),
                   ),
                   orElse: () => const SizedBox.shrink(),
                 ),
@@ -963,10 +955,23 @@ class _LocationPickerSheetState extends ConsumerState<_LocationPickerSheet> {
             TextField(
               textInputAction: TextInputAction.search,
               onSubmitted: _doSearch,
-              decoration: const InputDecoration(
+              style: const TextStyle(color: AppTheme.textPrimary),
+              decoration: InputDecoration(
                 hintText: 'Cari kota / daerah di seluruh dunia…',
-                prefixIcon: Icon(Icons.search, size: 20),
+                hintStyle: const TextStyle(color: AppTheme.textMuted),
+                filled: true,
+                fillColor: AppTheme.surfaceHigh,
+                prefixIcon: const Icon(Icons.search, size: 20),
                 isDense: true,
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: const BorderSide(color: AppTheme.border),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide:
+                      const BorderSide(color: AppTheme.accent, width: 1.6),
+                ),
               ),
             ),
             const SizedBox(height: 10),
@@ -979,9 +984,9 @@ class _LocationPickerSheetState extends ConsumerState<_LocationPickerSheet> {
                     child: CircularProgressIndicator(strokeWidth: 2)),
               )
             else if (_results.isNotEmpty) ...[
-              Text('HASIL PENCARIAN',
+              const Text('HASIL PENCARIAN',
                   style: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.5),
+                      color: AppTheme.textMuted,
                       fontSize: 12,
                       fontWeight: FontWeight.w800,
                       letterSpacing: 1.2)),
@@ -1016,9 +1021,9 @@ class _LocationPickerSheetState extends ConsumerState<_LocationPickerSheet> {
             ],
 
             // ── 20 kota besar Indonesia ──
-            Text('KOTA BESAR INDONESIA',
+            const Text('KOTA BESAR INDONESIA',
                 style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.5),
+                    color: AppTheme.textMuted,
                     fontSize: 12,
                     fontWeight: FontWeight.w800,
                     letterSpacing: 1.2)),
@@ -1041,10 +1046,9 @@ class _LocationPickerSheetState extends ConsumerState<_LocationPickerSheet> {
                           padding: const EdgeInsets.symmetric(
                               horizontal: 12, vertical: 7),
                           decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.07),
+                            color: AppTheme.surfaceHigh,
                             borderRadius: BorderRadius.circular(999),
-                            border: Border.all(
-                                color: Colors.white.withValues(alpha: 0.12)),
+                            border: Border.all(color: AppTheme.border),
                           ),
                           child: Text(c.name,
                               style: const TextStyle(
@@ -1078,7 +1082,7 @@ class _PreferenceBar extends StatelessWidget {
       button: true,
       label: 'Atur personalisasi Beranda',
       child: Material(
-        color: Colors.white.withValues(alpha: 0.05),
+        color: AppTheme.surface,
         borderRadius: BorderRadius.circular(16),
         child: InkWell(
           borderRadius: BorderRadius.circular(16),
@@ -1087,7 +1091,7 @@ class _PreferenceBar extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: Colors.white.withValues(alpha: 0.10)),
+              border: Border.all(color: AppTheme.border),
             ),
             child: Row(
               children: [
@@ -1095,8 +1099,9 @@ class _PreferenceBar extends StatelessWidget {
                   width: 34,
                   height: 34,
                   decoration: BoxDecoration(
-                    color: color.withValues(alpha: 0.14),
+                    color: AppTheme.solidTint(color),
                     borderRadius: BorderRadius.circular(11),
+                    border: Border.all(color: AppTheme.solidBorder(color)),
                   ),
                   child: Icon(Icons.tune_rounded, size: 18, color: color),
                 ),
@@ -1153,9 +1158,9 @@ class _StatusBanner extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
+        color: AppTheme.solidTint(color),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: color.withValues(alpha: 0.45)),
+        border: Border.all(color: AppTheme.solidBorder(color)),
       ),
       child: Row(
         children: [
@@ -1189,7 +1194,7 @@ class _QuickAction extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: Colors.white.withValues(alpha: 0.06),
+      color: AppTheme.surface,
       borderRadius: BorderRadius.circular(18),
       child: InkWell(
         onTap: onTap,
@@ -1198,7 +1203,7 @@ class _QuickAction extends StatelessWidget {
           padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 10),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: Colors.white.withValues(alpha: 0.10)),
+            border: Border.all(color: AppTheme.border),
           ),
           child: Column(
             children: [
@@ -1206,8 +1211,9 @@ class _QuickAction extends StatelessWidget {
                 width: 40,
                 height: 40,
                 decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.16),
+                  color: AppTheme.solidTint(color),
                   borderRadius: BorderRadius.circular(13),
+                  border: Border.all(color: AppTheme.solidBorder(color)),
                 ),
                 child: Icon(icon, color: color, size: 22),
               ),
@@ -1221,9 +1227,8 @@ class _QuickAction extends StatelessWidget {
               Text(sub,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.45),
-                      fontSize: 12)),
+                  style: const TextStyle(
+                      color: AppTheme.textMuted, fontSize: 12)),
             ],
           ),
         ),
@@ -1252,9 +1257,8 @@ class _StaticShell extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.only(bottom: 10),
                   child: Text(notice!,
-                      style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.5),
-                          fontSize: 12.5)),
+                      style: const TextStyle(
+                          color: AppTheme.textMuted, fontSize: 12.5)),
                 ),
               Expanded(child: child),
             ],
@@ -1275,7 +1279,7 @@ class _Skeleton extends StatelessWidget {
           height: h,
           width: w,
           decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.07),
+            color: AppTheme.surfaceHigh,
             borderRadius: BorderRadius.circular(999),
           ),
         );
@@ -1285,7 +1289,7 @@ class _Skeleton extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [bar(14, w: 140)]),
         const SizedBox(height: 20),
-        GlassCard(
+        SolidCard(
           child: Column(
             children: [
               const SizedBox(height: 10),
@@ -1294,9 +1298,8 @@ class _Skeleton extends StatelessWidget {
                 height: 150,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: Colors.white.withValues(alpha: 0.05),
-                  border: Border.all(
-                      color: Colors.white.withValues(alpha: 0.10), width: 16),
+                  color: AppTheme.surfaceHigh,
+                  border: Border.all(color: AppTheme.border, width: 16),
                 ),
               ),
               const SizedBox(height: 22),
@@ -1306,7 +1309,7 @@ class _Skeleton extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 14),
-        GlassCard(
+        SolidCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -1331,7 +1334,7 @@ class _ErrorCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Center(
-      child: GlassCard(
+      child: SolidCard(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
