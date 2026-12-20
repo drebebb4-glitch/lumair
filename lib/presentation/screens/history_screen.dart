@@ -228,7 +228,19 @@ class _HistoryContent extends StatelessWidget {
                 style: AppTextStyles.hint,
               ),
               const SizedBox(height: AppSpacing.lg),
-              SizedBox(height: 220, child: _HistoryBarChart(data: data)),
+              SizedBox(
+                height: 220,
+                child: Semantics(
+                  label: 'Grafik batang AQI rata-rata harian, ${data.length} '
+                      'hari terakhir. Terbaik ${s.best.avg} pada '
+                      '${_longDate(s.best.date)}, terburuk ${s.worst.avg} pada '
+                      '${_longDate(s.worst.date)}. Rincian ada di daftar '
+                      'di bawah grafik.',
+                  child: ExcludeSemantics(child: _HistoryBarChart(data: data)),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              const _AqiLegend(),
             ],
           ),
         ),
@@ -483,6 +495,40 @@ class _HistoryBarChart extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Legenda warna kategori AQI — agar arti warna batang tidak perlu diingat.
+class _AqiLegend extends StatelessWidget {
+  const _AqiLegend();
+
+  // Satu nilai wakil per kategori; warna dan nama diambil dari AqiHelper.
+  static const _samples = [25, 75, 125, 175, 250, 350];
+
+  @override
+  Widget build(BuildContext context) {
+    return Wrap(
+      spacing: AppSpacing.md,
+      runSpacing: AppSpacing.xs,
+      children: [
+        for (final v in _samples)
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 10,
+                height: 10,
+                decoration: BoxDecoration(
+                  color: AqiHelper.color(v),
+                  shape: BoxShape.circle,
+                ),
+              ),
+              const SizedBox(width: 5),
+              Text(AqiHelper.category(v), style: AppTextStyles.caption),
+            ],
+          ),
+      ],
     );
   }
 }

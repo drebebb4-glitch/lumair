@@ -699,15 +699,30 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   Future<void> _clearAlertLog() async {
+    final store = AlertStore();
+    final saved = await store.loadLog();
+    if (saved.isEmpty) {
+      _snack('Belum ada riwayat notifikasi.');
+      return;
+    }
     final ok = await _confirm(
       title: 'Hapus riwayat notifikasi?',
-      message: 'Catatan peringatan yang pernah terkirim akan dihapus.',
+      message: '${saved.length} catatan peringatan yang pernah terkirim '
+          'akan dihapus.',
       confirmLabel: 'Hapus',
       destructive: true,
     );
     if (!ok) return;
-    await AlertStore().clearLog();
-    _snack('Riwayat notifikasi dihapus.');
+    await store.clearLog();
+    _snack(
+      'Riwayat notifikasi dihapus.',
+      action: SnackBarAction(
+        label: 'Urungkan',
+        // saved berurutan terbaru -> terlama; appendLog menaruh entri
+        // pertama paling belakang, jadi dibalik agar urutan asli kembali.
+        onPressed: () => store.appendLog(saved.reversed.toList()),
+      ),
+    );
   }
 
   Future<void> _resetOnboarding() async {
@@ -729,12 +744,32 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       destructive: true,
     );
     if (!ok) return;
+
+    final alerts = ref.read(alertSettingsProvider.notifier);
+    final home = ref.read(homeLocationProvider.notifier);
+    // Simpan kondisi sebelumnya supaya bisa diurungkan.
+    final prevAlerts = ref.read(alertSettingsProvider);
+    final prevHome = ref.read(homeLocationProvider);
+
     try {
-      final alerts = ref.read(alertSettingsProvider.notifier);
       await alerts.setEnabled(false);
       await alerts.update((_) => AlertSettings.defaults);
-      await ref.read(homeLocationProvider.notifier).clear();
-      _snack('Pengaturan dikembalikan ke awal.');
+      await home.clear();
+      _snack(
+        'Pengaturan dikembalikan ke awal.',
+        action: SnackBarAction(
+          label: 'Urungkan',
+          onPressed: () async {
+            // Mengaktifkan lagi bisa meminta izin notifikasi; bila ditolak,
+            // opsi lain tetap dipulihkan tetapi peringatan dibiarkan mati.
+            final granted =
+                prevAlerts.enabled ? await alerts.setEnabled(true) : true;
+            await alerts.update(
+                (_) => prevAlerts.copyWith(enabled: prevAlerts.enabled && granted));
+            if (prevHome != null) await home.set(prevHome);
+          },
+        ),
+      );
     } catch (_) {
       _snack('Gagal mengembalikan pengaturan. Coba lagi.');
     }
