@@ -8,11 +8,13 @@ import '../../domain/models/aqi_history.dart';
 /// Riwayat kualitas udara harian dari Open-Meteo (tanpa API key).
 ///
 /// Memakai endpoint yang sama dengan `OpenMeteoApi`, ditambah parameter
-/// `past_days`, lalu data per jam dirata-rata menjadi satu angka per hari.
+/// `past_days`, lalu data per jam dirata-rata menjadi satu angka per hari
+/// (data per jam tetap disimpan untuk tampilan detail hari).
 class HistoryApi {
   final http.Client _client;
   HistoryApi({http.Client? client}) : _client = client ?? http.Client();
 
+  /// Mengambil [days] hari ke belakang ditambah hari ini.
   Future<List<DailyAqi>> getDaily({
     required double lat,
     required double lon,
@@ -23,7 +25,7 @@ class HistoryApi {
       '${AppConstants.openMeteoBase}?latitude=$lat&longitude=$lon'
       '&hourly=us_aqi,pm2_5&timezone=auto&past_days=$n&forecast_days=1',
     );
-    final res = await _client.get(uri).timeout(const Duration(seconds: 15));
+    final res = await _client.get(uri).timeout(const Duration(seconds: 20));
     if (res.statusCode != 200) {
       throw Exception('Open-Meteo HTTP ${res.statusCode}');
     }
@@ -61,9 +63,9 @@ class HistoryApi {
       final pm = i < pms.length ? pms[i] : null;
 
       byDay
-          .putIfAbsent(
-              raw.substring(0, 10), () => _DayAcc(DateTime.utc(t.year, t.month, t.day)))
-          .add(aqi.round(), pm is num ? pm.toDouble() : null);
+          .putIfAbsent(raw.substring(0, 10),
+              () => _DayAcc(DateTime.utc(t.year, t.month, t.day)))
+          .add(t.hour, aqi.round(), pm is num ? pm.toDouble() : null);
     }
 
     final today = DateTime.utc(localNow.year, localNow.month, localNow.day);
@@ -82,10 +84,12 @@ class _DayAcc {
   int _count = 0;
   double _pmSum = 0;
   int _pmCount = 0;
+  final List<int?> _hourAqi = List<int?>.filled(24, null);
+  final List<double?> _hourPm = List<double?>.filled(24, null);
 
   _DayAcc(this.date);
 
-  void add(int aqi, double? pm) {
+  void add(int hour, int aqi, double? pm) {
     _sum += aqi;
     if (aqi > _max) _max = aqi;
     if (aqi < _min) _min = aqi;
@@ -93,6 +97,10 @@ class _DayAcc {
     if (pm != null) {
       _pmSum += pm;
       _pmCount++;
+    }
+    if (hour >= 0 && hour < 24) {
+      _hourAqi[hour] = aqi;
+      _hourPm[hour] = pm;
     }
   }
 
@@ -104,5 +112,7 @@ class _DayAcc {
         hours: _count,
         avgPm25: _pmCount == 0 ? null : _pmSum / _pmCount,
         partial: date == today,
+        hourlyAqi: _hourAqi,
+        hourlyPm: _hourPm,
       );
 }
