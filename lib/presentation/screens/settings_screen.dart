@@ -158,7 +158,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       textInputAction: TextInputAction.search,
       onChanged: (v) => setState(() => _query = v.trim()),
       decoration: InputDecoration(
-        hintText: 'Cari pengaturan, mis. notifikasi atau lokasi',
+        hintText: 'Cari pengaturan, mis. lokasi',
         prefixIcon: const Icon(Icons.search, color: AppTheme.textMuted),
         suffixIcon: _query.isEmpty
             ? null
@@ -202,7 +202,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
   Widget _buildSummary(
       AlertSettings alerts, HomeOverride? override, int favCount) {
-    return Row(
+    return IntrinsicHeight(
+      child: Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Expanded(
           child: SettingsSummaryChip(
@@ -233,7 +235,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ),
         ),
       ],
-    );
+    ));
   }
 
   // ------------------------------------------------------------------
@@ -389,6 +391,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               icon: Icons.gps_fixed,
               color: AppTheme.accent,
               title: 'Kembali ke lokasi GPS',
+              trailing: const SizedBox.shrink(),
               subtitle: 'Lepas lokasi manual dan ikuti posisimu saat ini.',
               onTap: () {
                 ref.read(homeLocationProvider.notifier).clear();
@@ -403,6 +406,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               icon: Icons.refresh,
               color: AppTheme.accent,
               title: 'Perbarui lokasi GPS',
+              trailing: const SizedBox.shrink(),
               subtitle: 'Cari ulang posisimu, mis. setelah pindah tempat '
                   'atau mengaktifkan izin lokasi.',
               onTap: () {
@@ -424,6 +428,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           icon: Icons.sync,
           color: AppTheme.sky,
           title: 'Segarkan data udara',
+              trailing: const SizedBox.shrink(),
           subtitle: 'Ambil ulang AQI, prakiraan, dan daftar kota.',
           onTap: _refreshData,
         ),
