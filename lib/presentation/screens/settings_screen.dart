@@ -18,6 +18,7 @@ import '../widgets/settings_widgets.dart';
 import 'alert_settings_screen.dart';
 import 'auth_screen.dart';
 import 'home_screen.dart' show showLocationPickerSheet;
+import 'history_screen.dart';
 
 /// Versi aplikasi yang ditampilkan di bagian "Tentang"
 /// (samakan dengan `version` di pubspec.yaml).
@@ -422,6 +423,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
   _Group _dataGroup(List<FavoritePlace> favs) {
     return _Group('DATA', [
+      _Item(
+        'riwayat kualitas udara tren grafik hari 7 14 30 sebelumnya',
+        SettingsTile(
+          icon: Icons.insights_outlined,
+          color: AppTheme.sky,
+          title: 'Riwayat kualitas udara',
+          subtitle: 'Lihat tren AQI 7, 14, atau 30 hari terakhir di lokasimu.',
+          onTap: () => _open(const HistoryScreen()),
+        ),
+      ),
       _Item(
         'segarkan data udara perbarui refresh',
         SettingsTile(
